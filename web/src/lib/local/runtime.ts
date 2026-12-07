@@ -133,9 +133,10 @@ export function parsePort(value: string | undefined): number {
   return Number(value);
 }
 
+/** Demo cookies are Lax, not Strict: a visitor arriving from the README link would otherwise lose the cookie on the redirect back. */
 function sessionCookie(token: string, demo = false): string {
   return demo
-    ? `${SESSION_COOKIE_NAME}=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${DEMO_SESSION_TTL_SECONDS}`
+    ? `${SESSION_COOKIE_NAME}=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${DEMO_SESSION_TTL_SECONDS}`
     : `${SESSION_COOKIE_NAME}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL_SECONDS}`;
 }
 
