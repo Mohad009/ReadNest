@@ -93,6 +93,22 @@ test('demo runtime: the session table stays bounded', async () => {
   });
 });
 
+test('demo runtime: an expired demo session stops working and a deep link comes back to itself', async () => {
+  await withDemo(async (runtime) => {
+    let clock = 1_800_000_000_000;
+    const auth = createAuthStore(runtime.db, () => clock);
+    const token = auth.issueDemoSession(1000, 10);
+    assert.equal(auth.isSessionValid(token), true);
+    clock += 1001;
+    assert.equal(auth.isSessionValid(token), false);
+    auth.issueDemoSession(1000, 10);
+    assert.equal((runtime.db.prepare('SELECT COUNT(*) AS n FROM sessions WHERE expires_at <= ?').get(new Date(clock).toISOString()) as { n: number }).n, 0);
+    const deep = await send({ port: runtime.port, host: DEMO.appHost, path: '/books/abc?x=1', headers: EDGE });
+    assert.equal(deep.status, 303);
+    assert.equal(deep.headers.location, '/books/abc');
+  });
+});
+
 test('demo runtime: bad settings stop the start with one line', async () => {
   const dir = mkdtempSync(path.join(scratch, 'data-'));
   await assert.rejects(

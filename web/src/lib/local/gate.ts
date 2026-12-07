@@ -37,8 +37,8 @@ export type GateDecision =
   | { kind: 'launch'; token: string }
   | { kind: 'control' }
   | { kind: 'pass' }
-  /** Demo mode only: a visitor with no session asked for `/`; the runtime issues a short-lived session and redirects back. */
-  | { kind: 'demo-session' }
+  /** Demo mode only: a visitor with no session asked for a page; the runtime issues a short-lived session and redirects to `location`. */
+  | { kind: 'demo-session'; location: string }
   /** Content host: a GET or HEAD under /r/. The grant and the path are checked by the content server (DES-0002, rules 4 and 5). */
   | { kind: 'content-grant'; pathname: string }
   /** Content host: a path under /_next/static/ with no dot segment; the runtime serves it only if the build has that file. */
@@ -126,6 +126,11 @@ function decideContent(request: GateRequest, method: string, pathname: string | 
  * edge secret, nothing may change, and the launch and control routes do not exist. Nobody launches a demo, so a visitor with
  * no session who asks for `/` is given one.
  */
+/** Where a new demo visitor goes back to: the page asked for, if it is a plain absolute path on this host; otherwise `/`. */
+function demoLocation(pathname: string): string {
+  return pathname.startsWith('//') || /[\\\u0000-\u001f]/.test(pathname) ? '/' : pathname;
+}
+
 function decideDemoGate(request: GateRequest, demo: DemoSettings): GateDecision {
   const method = request.method.toUpperCase();
   const pathname = pathnameOf(request.url);
@@ -145,7 +150,7 @@ function decideDemoGate(request: GateRequest, demo: DemoSettings): GateDecision 
     return { kind: 'refuse', status: 404, code: 'not_found', json: true };
   }
   if (!request.hasSession()) {
-    if (pathname === '/' && method === 'GET') return { kind: 'demo-session' };
+    if (method === 'GET' && !isApiPath(pathname)) return { kind: 'demo-session', location: demoLocation(pathname) };
     return { kind: 'refuse', status: 401, code: 'session_expired', json: isApiPath(pathname) };
   }
   if (isApiPath(pathname) && hasDotSegment(pathname)) return { kind: 'refuse', status: 400, code: 'invalid_request', json: true };

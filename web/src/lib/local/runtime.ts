@@ -200,7 +200,7 @@ function handleRequest(parts: Parts, req: IncomingMessage, res: ServerResponse, 
     case 'demo-session': {
       // Nobody launches a demo, so a visitor's first request for `/` opens a short session and comes straight back.
       const session = parts.auth.issueDemoSession(DEMO_SESSION_TTL_SECONDS * 1000, DEMO_MAX_SESSIONS);
-      sendRedirect(res, '/', { 'Set-Cookie': sessionCookie(session, true) });
+      sendRedirect(res, decision.location, { 'Set-Cookie': sessionCookie(session, true) });
       return;
     }
     case 'control': {
