@@ -194,9 +194,10 @@ function failed(res: ServerResponse, error: unknown): void {
   else res.destroy();
 }
 
-/** `expectContinue`: the client sent Expect: 100-continue, so it is told to send its body only when the gate lets the request through. */
 /** Said once per process: a demo request without the visitor's address means Cloudflare is not in front, or not as expected. */
 let warnedNoAddress = false;
+
+/** `expectContinue`: the client sent Expect: 100-continue, so it is told to send its body only when the gate lets the request through. */
 
 function handleRequest(parts: Parts, req: IncomingMessage, res: ServerResponse, expectContinue = false): void {
   const method = req.method ?? 'GET';

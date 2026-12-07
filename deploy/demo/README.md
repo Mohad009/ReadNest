@@ -11,9 +11,10 @@ mode opens and refuses is in [SECURITY.md](../../docs/SECURITY.md), "Demo mode".
 | `books/` | The books the demo shows. Empty: three sample books from the test corpus are used. |
 | `render.yaml` | The same Render settings as below, as a Blueprint (optional). |
 
-> **Not yet built.** This image has never been built by the project's own checks: the machine they run on has no Docker, and
-> no CI job builds it. The parts were tried separately (the seed script imports the sample books, and demo mode serves the
-> seeded folder), but **Render's first build is the first real build of the image.** If it fails, its log names the step.
+> **Built only on demand.** The project's own checks run where there is no Docker, so they never build this image. CI builds it,
+> starts it and checks it from outside only when asked: `gh workflow run ci.yml --ref <branch> -f demo_image=true` (the
+> `demo-image` job). Until that job has passed, Render's first build is the first real build of the image; if it fails, its log
+> names the step.
 
 The steps below use two example host names. Use your own throughout:
 
@@ -116,7 +117,8 @@ the whole header with the secret, so a doubled header is refused, not accepted.
    4 per session, so without a limit one address could push other readers' open books out. A new demo session is made by any
    page visited without the cookie. The challenge above only slows that: a client that has passed it once can keep sending
    requests without the cookie. So Readnest itself lets one address open at most 20 new sessions a minute (the address is the
-   `cf-connecting-ip` header Cloudflare sets; requests without it share one count), and keeps at most 2000 sessions, dropping
+   `cf-connecting-ip` header Cloudflare sets, and an IPv6 address counts by its /64 network; requests without it share one
+   count), and keeps at most 2000 sessions, dropping
    the least recently used. On a paid plan you can widen this rule to requests without the cookie as well:
    `(http.host eq "demo.example.com" and not http.cookie contains "readnest_session=")`.
 

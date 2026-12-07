@@ -47,15 +47,51 @@ export const DEMO_NEW_SESSION_WINDOW_MS = 60_000;
 /** Addresses remembered at once; past this the oldest windows are forgotten first. */
 export const DEMO_ADDRESSES_TRACKED = 10_000;
 
+const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
+
+/** The eight hextets of an IPv6 address (an embedded IPv4 tail counts as two), or null when it is not one. */
+function ipv6Hextets(text: string): number[] | null {
+  const halves = text.split('::');
+  if (halves.length > 2) return null;
+  const parse = (part: string): number[] | null => {
+    if (part === '') return [];
+    const out: number[] = [];
+    const pieces = part.split(':');
+    for (const [i, piece] of pieces.entries()) {
+      if (i === pieces.length - 1 && IPV4.test(piece)) {
+        const [a, b, c, d] = piece.split('.').map(Number) as [number, number, number, number];
+        out.push((a << 8) | b, (c << 8) | d);
+      } else if (/^[0-9a-f]{1,4}$/.test(piece)) out.push(parseInt(piece, 16));
+      else return null;
+    }
+    return out;
+  };
+  const left = parse(halves[0]!);
+  const right = halves.length === 2 ? parse(halves[1]!) : [];
+  if (left === null || right === null) return null;
+  const missing = 8 - left.length - right.length;
+  if (halves.length === 2 ? missing < 1 : missing !== 0) return null;
+  return [...left, ...new Array<number>(missing).fill(0), ...right];
+}
+
 /**
- * The address a demo request counts against: the `cf-connecting-ip` value when it is one plain IPv4 or IPv6 address, else `''`.
- * Every demo request comes through Cloudflare, so the header can be trusted; when it is missing or odd (a repeated header, a
- * request that did not come through Cloudflare), all such requests share the one `''` bucket, so they are limited together
- * rather than not at all (fail safe).
+ * The key a demo request counts against, from the `cf-connecting-ip` value: an IPv4 address as it is; an IPv6 address by its /64
+ * network (T-0091: one home line or server is usually given a whole /64, so counting each of its addresses apart would not limit
+ * it), and an IPv4-mapped IPv6 address as its IPv4 address; anything else `''`. Every demo request comes through Cloudflare, so
+ * the header can be trusted; when it is missing or odd (a repeated header, a request that did not come through Cloudflare), all
+ * such requests share the one `''` bucket, so they are limited together rather than not at all (fail safe).
  */
 export function demoClientAddress(value: string | string[] | undefined): string {
-  const text = (Array.isArray(value) ? value[0] : value)?.trim() ?? '';
-  return text.length <= 45 && /^[0-9a-fA-F.:]+$/.test(text) ? text.toLowerCase() : '';
+  const text = ((Array.isArray(value) ? value[0] : value)?.trim() ?? '').toLowerCase();
+  if (text.length > 45) return '';
+  if (IPV4.test(text)) return text;
+  if (!text.includes(':')) return '';
+  const hextets = ipv6Hextets(text);
+  if (hextets === null) return '';
+  if (hextets.slice(0, 5).every((h) => h === 0) && hextets[5] === 0xffff) {
+    return [hextets[6]! >> 8, hextets[6]! & 255, hextets[7]! >> 8, hextets[7]! & 255].join('.');
+  }
+  return `${hextets.slice(0, 4).map((h) => h.toString(16)).join(':')}::/64`;
 }
 
 export type NewSessionLimiter = {
@@ -77,7 +113,8 @@ export function createNewSessionLimiter({
     allow(address) {
       const at = now();
       const current = windows.get(address);
-      if (current !== undefined && at - current.start < windowMs) {
+      // A clock that stepped back (at < start) starts a new window instead of holding the old one (T-0092).
+      if (current !== undefined && at >= current.start && at - current.start < windowMs) {
         if (current.count >= perWindow) return false;
         current.count += 1;
         return true;

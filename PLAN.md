@@ -73,6 +73,13 @@ Tasks:
   `demo.ts` `createNewSessionLimiter` (20 a minute per address, fixed window, at most 10,000 addresses in memory, oldest forgotten first) and `demoClientAddress` (one plain IPv4 or IPv6 value of `cf-connecting-ip`, else `''`); the runtime answers 429 "Too many new visits" with `Retry-After: 60` and makes no session. Fail safe: requests without a usable address share the `''` count, so a missing header limits more, never less, and the runtime warns once on stderr. Tests: `demo-limit.test.ts`, and `runtime-demo.test.ts` (20 then 429, another address unaffected, a visitor with a session not counted, no-header requests limited together). Negative control: with the limiter off the runtime test fails (303, not 429).
 - [x] T-0090 — Deploy README and docs say what stops session floods (milestone review at e269d49, nit 4)
   The deploy README no longer says the challenge holds new sessions back; it names the runtime's per-address limit. SECURITY.md and DES-0006 describe the limit and that preferences are not saved in the demo.
+- [x] T-0091 — An IPv6 visitor counts by its /64 (task review of eed99c8, finding 1, should-fix)
+  A home line or server usually has a whole IPv6 /64, so keying the new-session limit on the full address let one client use a new address each time. `demoClientAddress` now parses IPv6 (compressed forms, an embedded IPv4 tail), keys it on its first four hextets (`…::/64`), maps `::ffff:a.b.c.d` to the IPv4 address, and keeps `''` for anything it cannot parse. Tests: forms of one /64 give one key, two addresses in one /64 share a count, the next /64 does not, malformed values fall to `''`. Docs say "/64".
+- [x] T-0092 — A clock that steps back starts a new limit window (task review of eed99c8, nit 2)
+  `at < start` now starts a new window instead of keeping an address refused for the size of the jump; a test steps the clock back an hour.
+- [x] T-0093 — The deploy README says CI builds the image on demand (task review of eed99c8, nit 3)
+- [x] T-0094 — `handleRequest`'s doc comment is back above it (task review of eed99c8, nit 4)
+  Not taken (nit 5, for the owner): one browser that refuses cookies uses its address's 20 new sessions in one redirect loop, so others behind the same address (an office, a school, carrier NAT) wait a minute; SECURITY.md says so. A fix would mark the redirect and answer a "cookies needed" page when the mark comes back without a cookie.
 
 ### Handoff (7 December 2026, Opus session, branch m-0007-demo; replaces the Sonnet handoff)
 - Done and committed, local only (nothing pushed): T-0065 to T-0086; T-0087 to T-0090 in progress. Last task review passed at d25e549 (T-0068, T-0069, T-0083 to T-0085); its nits are T-0086. No milestone review or walk yet.

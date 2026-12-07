@@ -51,7 +51,7 @@ given; with it off every rule above holds unchanged. What it changes:
 - **What it relies on outside the runtime.** Cloudflare's Managed Challenge on the app host, Bot Fight Mode and a rate limit on
   opening books make floods harder, and the caps above bound what a flood can do. A client that passes the challenge once and
   then sends requests without the session cookie makes a new session each time; to keep it from pushing every other visitor's
-  session out, one address may open at most 20 new sessions a minute, after which it gets 429 (owner, 7 December 2026). The
+  session out, one address (an IPv6 address by its /64 network) may open at most 20 new sessions a minute, after which it gets 429 (owner, 7 December 2026). The
   address is Cloudflare's `cf-connecting-ip` header, trusted because every request must come through Cloudflare (the edge
   header); requests without a usable value share one count, so a missing header limits more, never less, and the runtime warns
   once. A browser that refuses cookies is redirected until the limit stops it. Steps:
