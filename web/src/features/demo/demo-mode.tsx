@@ -2,6 +2,7 @@
 // Demo mode in the browser (DES-0006, "Hosted demo"). The runtime answers GET /api/demo; when it says demo, the page gets
 // `data-demo` on <html> (globals.css hides everything marked `data-write`), a slim banner, and `useDemo()` is true for the
 // components that must not render a write action at all. The gate refuses every write anyway: this only keeps the page honest.
+import { asksRuntime } from './demo-paths.ts';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 export const DEMO_REPO_URL = 'https://github.com/Mohad009/ReadNest';
@@ -14,6 +15,7 @@ export const useDemo = (): boolean => useContext(DemoContext);
 export function DemoProvider({ children }: { children: ReactNode }) {
   const [demo, setDemo] = useState(false);
   useEffect(() => {
+    if (!asksRuntime(window.location.pathname)) return undefined;
     let live = true;
     fetch('/api/demo', { credentials: 'same-origin', cache: 'no-store' })
       .then((response) => (response.ok ? (response.json() as Promise<{ data?: { demo?: unknown } }>) : null))
