@@ -1,7 +1,8 @@
 // Read grants (DES-0002, "Two hosts on one port" rules 3 and 4; D-029). Opening an EPUB or PDF creates a grant: 32 random
 // bytes as base64url, kept only in this process's memory under its SHA-256 with the book, the session, the creation time and
 // the last use. It lasts until the reader closes it, until 8 hours pass without a request, until its session is revoked or
-// expires, or until the runtime stops; at most 32 live at once, the least recently used dropped first.
+// expires, or until the runtime stops; at most 32 live at once, the least recently used dropped first (the hosted demo sets
+// its own limits: `demo` below).
 //
 // Every use rechecks, in this order: the grant exists and has not gone idle; its session is still valid; its book still
 // exists and is ready. They are read from SQLite at the request, so a revoked session or a deleted book ends a grant at once
@@ -57,13 +58,20 @@ type ReadGrantsOptions = {
   /** The content origin, `http://localhost:<port>`; asked when a grant is opened, since the port is known only once listening. */
   contentOrigin: () => string;
   now?: () => number;
+  /**
+   * Demo mode only (T-0076): no grant is ever closed there (the gate refuses `DELETE /api/grants/:g`) and many visitors share the
+   * runtime, so the limits differ: `maxLive` in all (instead of 32), at most `maxPerSession` for one session (its least recently
+   * used dropped first), and `onUse` told the grant's session at every use so the session slides while its visitor reads.
+   */
+  demo?: { maxLive: number; maxPerSession: number; onUse: (sessionId: string) => void };
 };
 
 const iso = (ms: number): string => new Date(ms).toISOString();
 
 type BookRow = { format: BookFormat; content_hash: string; direction_override: 'ltr' | 'rtl' | null };
 
-export function createReadGrants({ db, dataRoot, profileId, contentOrigin, now = Date.now }: ReadGrantsOptions): ReadGrants {
+export function createReadGrants({ db, dataRoot, profileId, contentOrigin, now = Date.now, demo }: ReadGrantsOptions): ReadGrants {
+  const maxLive = demo?.maxLive ?? GRANT_MAX_LIVE;
   // A Map keeps insertion order, and a use re-inserts, so the first key is always the least recently used grant.
   const live = new Map<string, Grant>();
 
@@ -118,7 +126,12 @@ export function createReadGrants({ db, dataRoot, profileId, contentOrigin, now =
       const at = now();
       markOpened.run(iso(at), id);
       const grant = newToken();
-      if (live.size >= GRANT_MAX_LIVE) {
+      if (demo) {
+        // The session's own grants, least recently used first (the Map's order); the oldest go until one more fits.
+        const own = [...live].filter(([, held]) => held.sessionId === sessionId).map(([key]) => key);
+        for (const key of own.slice(0, Math.max(0, own.length - demo.maxPerSession + 1))) live.delete(key);
+      }
+      if (live.size >= maxLive) {
         const oldest = live.keys().next();
         if (!oldest.done) live.delete(oldest.value);
       }
@@ -150,6 +163,7 @@ export function createReadGrants({ db, dataRoot, profileId, contentOrigin, now =
         return null;
       }
       found.lastUsedAt = at;
+      demo?.onUse(found.sessionId);
       live.delete(key);
       live.set(key, found);
       return { bookId: found.bookId, format: book.format };

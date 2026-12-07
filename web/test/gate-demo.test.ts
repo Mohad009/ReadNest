@@ -7,9 +7,12 @@ import { decideGate, type GateDecision, type GateRequest } from '../src/lib/loca
 const APP = 'demo.example.test';
 const CONTENT = 'books.example.test';
 const SECRET = 'x'.repeat(40);
+const ORIGIN = `https://${APP}`;
+const BOOK = '0f8e2a1c-3b4d-4e5f-8a9b-0c1d2e3f4a5b';
+const OPEN = `/api/books/${BOOK}/open`;
 const DEMO: DemoSettings = { appHost: APP, contentHost: CONTENT, edgeSecret: SECRET, scheme: 'https' };
 
-type Row = { name: string; method?: string; url?: string; host?: string | undefined; edge?: string | undefined; upgrade?: boolean; session?: boolean; expect: GateDecision };
+type Row = { name: string; method?: string; url?: string; host?: string | undefined; origin?: string; edge?: string | undefined; upgrade?: boolean; session?: boolean; expect: GateDecision };
 const refuse = (status: number, code: ErrorCode, json = true): GateDecision => ({ kind: 'refuse', status, code, json });
 
 function decide(row: Row): GateDecision {
@@ -17,7 +20,7 @@ function decide(row: Row): GateDecision {
     method: row.method ?? 'GET',
     url: row.url ?? '/',
     host: 'host' in row ? row.host : APP,
-    origin: undefined,
+    origin: row.origin,
     upgrade: row.upgrade ?? false,
     edgeHeader: 'edge' in row ? row.edge : SECRET,
     hasSession: () => row.session ?? false,
@@ -58,6 +61,36 @@ const ROWS: Row[] = [
   { name: 'control route refused', method: 'POST', url: '/__control/launch-link', session: true, expect: refuse(403, 'demo_read_only') },
   { name: 'control route GET refused', url: '/__control/launch-link', session: true, expect: refuse(404, 'not_found') },
   { name: 'request target not in origin form', url: 'http://x/', session: true, expect: refuse(400, 'invalid_request') },
+  // T-0076: opening an EPUB or PDF is the one change allowed, with the exact app Origin and a session.
+  { name: 'open: app Origin and a session', method: 'POST', url: OPEN, origin: ORIGIN, session: true, expect: { kind: 'pass' } },
+  { name: 'open: upper-case id (the route canonicalises it)', method: 'POST', url: `/api/books/${BOOK.toUpperCase()}/open`, origin: ORIGIN, session: true, expect: { kind: 'pass' } },
+  { name: 'open: a query string is not part of the path', method: 'POST', url: `${OPEN}?x=1`, origin: ORIGIN, session: true, expect: { kind: 'pass' } },
+  { name: 'open: no session', method: 'POST', url: OPEN, origin: ORIGIN, expect: refuse(401, 'session_expired') },
+  { name: 'open: missing Origin', method: 'POST', url: OPEN, session: true, expect: refuse(403, 'origin_refused') },
+  { name: 'open: wrong Origin', method: 'POST', url: OPEN, origin: 'https://evil.example.test', session: true, expect: refuse(403, 'origin_refused') },
+  { name: 'open: http Origin on an https demo', method: 'POST', url: OPEN, origin: `http://${APP}`, session: true, expect: refuse(403, 'origin_refused') },
+  { name: 'open: content Origin', method: 'POST', url: OPEN, origin: `https://${CONTENT}`, session: true, expect: refuse(403, 'origin_refused') },
+  { name: 'open: Origin "null"', method: 'POST', url: OPEN, origin: 'null', session: true, expect: refuse(403, 'origin_refused') },
+  { name: 'open: on the content host', method: 'POST', host: CONTENT, url: OPEN, origin: ORIGIN, session: true, expect: refuse(403, 'demo_read_only') },
+  { name: 'open: without the edge header', method: 'POST', url: OPEN, origin: ORIGIN, edge: undefined, session: true, expect: refuse(403, 'host_refused') },
+  ...['PUT', 'PATCH', 'DELETE'].map((method): Row => ({ name: `open: ${method}`, method, url: OPEN, origin: ORIGIN, session: true, expect: refuse(403, 'demo_read_only') })),
+  ...[
+    `/api/books/${BOOK}/progress`,
+    `/api/books/${BOOK}/bookmarks`,
+    `/api/books/${BOOK}`,
+    '/api/imports',
+    '/api/grants/abc',
+    '/api/backups',
+    `/api/books/${BOOK}/open/`,
+    `/api/books/${BOOK}/open/x`,
+    `/api/books/${BOOK}x/open`,
+    '/api/books/1234/open',
+    '/api/books/%2e%2e/open',
+    `/api/books/${BOOK.replace(/-/g, '')}/open`,
+    `/api/books/${BOOK}/%6fpen`,
+    `/api//books/${BOOK}/open`,
+    `/x/api/books/${BOOK}/open`,
+  ].map((url): Row => ({ name: `POST ${url} with Origin and session`, method: 'POST', url, origin: ORIGIN, session: true, expect: refuse(403, 'demo_read_only') })),
 ];
 
 for (const row of ROWS) test(`demo gate: ${row.name}`, () => assert.deepEqual(decide(row), row.expect));

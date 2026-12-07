@@ -121,16 +121,19 @@ function decideContent(request: GateRequest, method: string, pathname: string | 
   return refused;
 }
 
-/**
- * Demo mode (SECURITY.md, "Demo mode"): the two configured hosts replace 127.0.0.1/localhost, every request must carry the
- * edge secret, nothing may change, and the launch and control routes do not exist. Nobody launches a demo, so a visitor with
- * no session who asks for `/` is given one.
- */
 /** Where a new demo visitor goes back to: the page asked for, if it is a plain absolute path on this host; otherwise `/`. */
 function demoLocation(pathname: string): string {
   return pathname.startsWith('//') || /[\\\u0000-\u001f]/.test(pathname) ? '/' : pathname;
 }
 
+/** `POST /api/books/<uuid>/open`, the demo's only allowed change (T-0076). The UUID is checked again by the route. */
+const DEMO_OPEN_PATH = /^\/api\/books\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/open$/i;
+
+/**
+ * Demo mode (SECURITY.md, "Demo mode"): the two configured hosts replace 127.0.0.1/localhost, every request must carry the
+ * edge secret, nothing may change but opening an EPUB or PDF (T-0076), and the launch and control routes do not exist.
+ * Nobody launches a demo, so a visitor with no session who asks for a page is given one.
+ */
 function decideDemoGate(request: GateRequest, demo: DemoSettings): GateDecision {
   const method = request.method.toUpperCase();
   const pathname = pathnameOf(request.url);
@@ -141,7 +144,15 @@ function decideDemoGate(request: GateRequest, demo: DemoSettings): GateDecision 
   }
   // The production app has no WebSocket endpoints, so a demo has no use for an upgrade either.
   if (request.upgrade) return { kind: 'refuse', status: 403, code: 'host_refused', json: true };
-  if (!READ_METHODS.has(method)) return { kind: 'refuse', status: 403, code: 'demo_read_only', json: true };
+  if (!READ_METHODS.has(method)) {
+    // The one change a visitor may ask for: opening an EPUB or PDF, which makes a read grant (T-0076). It needs the exact app
+    // Origin, as every change does in normal mode, and a session; the grant lives in memory only and is bounded (grants.ts).
+    if (onContent || method !== 'POST' || pathname === null || !DEMO_OPEN_PATH.test(pathname)) {
+      return { kind: 'refuse', status: 403, code: 'demo_read_only', json: true };
+    }
+    if (request.origin !== `${demo.scheme}://${demo.appHost}`) return { kind: 'refuse', status: 403, code: 'origin_refused', json: true };
+    return request.hasSession() ? { kind: 'pass' } : { kind: 'refuse', status: 401, code: 'session_expired', json: true };
+  }
   if (onContent) return decideContent(request, method, pathname);
 
   if (pathname === null) return { kind: 'refuse', status: 400, code: 'invalid_request', json: true };

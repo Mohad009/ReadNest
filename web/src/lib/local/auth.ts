@@ -34,6 +34,11 @@ export function secretsMatch(given: string, expected: string): boolean {
 
 const iso = (ms: number): string => new Date(ms).toISOString();
 
+/** A demo session's expiry is moved on at most once per this interval (T-0076). */
+export const DEMO_SLIDE_STEP_MS = 60 * 1000;
+/** However much it is used, a demo session ends this long after it was made (T-0076); the visitor's next page gets a new one. */
+export const DEMO_SESSION_MAX_AGE_MS = 8 * 60 * 60 * 1000;
+
 export type AuthStore = {
   /** The one profile's ID, created at the first start. */
   profileId: string;
@@ -44,9 +49,18 @@ export type AuthStore = {
   isSessionValid(token: string): boolean;
   /**
    * Demo mode only: opens a session for a visitor with no launch link, valid for `ttlMs`. Expired sessions are deleted first; if
-   * `maxActive` unexpired ones remain, the oldest are deleted too, so the table cannot grow without limit.
+   * `maxActive` unexpired ones remain, the least recently used (the soonest to expire, since demo sessions slide) are deleted
+   * too, so the table cannot grow without limit.
    */
   issueDemoSession(ttlMs: number, maxActive: number): string;
+  /**
+   * Demo mode only: like `isSessionValid`, and a valid session's expiry moves to `ttlMs` from now (T-0076), so a visitor who is
+   * reading is not cut off mid-book, up to `DEMO_SESSION_MAX_AGE_MS` after it was made. The write is skipped while less than
+   * `DEMO_SLIDE_STEP_MS` has passed since the last move.
+   */
+  useDemoSession(token: string, ttlMs: number): boolean;
+  /** Demo mode only: the same slide for a session known by its ID, as a read grant's use does (grants.ts). */
+  slideDemoSession(sessionId: string, ttlMs: number): void;
   /** Deletes expired launch tokens and expired sessions. */
   purgeExpired(): void;
 };
@@ -67,7 +81,14 @@ export function createAuthStore(db: DatabaseSync, now: () => number = Date.now):
   const purgeLaunch = db.prepare('DELETE FROM launch_tokens WHERE expires_at <= ?');
   const purgeSessions = db.prepare('DELETE FROM sessions WHERE expires_at <= ?');
   const countSessions = db.prepare('SELECT COUNT(*) AS n FROM sessions');
-  const trimSessions = db.prepare('DELETE FROM sessions WHERE id IN (SELECT id FROM sessions ORDER BY created_at, id LIMIT ?)');
+  const trimSessions = db.prepare('DELETE FROM sessions WHERE id IN (SELECT id FROM sessions ORDER BY expires_at, id LIMIT ?)');
+  // `expires_at <= ?` (the new expiry less one step) keeps a busy session from writing on every request; the new expiry never
+  // passes `created_at` + DEMO_SESSION_MAX_AGE_MS (ISO text in the same form as `toISOString`, so text order is time order).
+  const maxEnd = `strftime('%Y-%m-%dT%H:%M:%fZ', created_at, '+${DEMO_SESSION_MAX_AGE_MS / 1000} seconds')`;
+  const slide = (key: 'token_hash' | 'id') =>
+    db.prepare(`UPDATE sessions SET expires_at = min(?, ${maxEnd}) WHERE ${key} = ? AND revoked_at IS NULL AND expires_at > ? AND expires_at <= ? AND expires_at < ${maxEnd}`);
+  const slideByHash = slide('token_hash');
+  const slideById = slide('id');
 
   return {
     profileId: owner,
@@ -102,6 +123,18 @@ export function createAuthStore(db: DatabaseSync, now: () => number = Date.now):
         insertSession.run(randomUUID(), owner, hashToken(sessionToken), iso(at), iso(at + ttlMs));
       });
       return sessionToken;
+    },
+    useDemoSession(token, ttlMs) {
+      if (!isTokenShape(token)) return false;
+      const at = now();
+      const hash = hashToken(token);
+      if (findSession.get(hash, iso(at)) === undefined) return false;
+      slideByHash.run(iso(at + ttlMs), hash, iso(at), iso(at + ttlMs - DEMO_SLIDE_STEP_MS));
+      return true;
+    },
+    slideDemoSession(sessionId, ttlMs) {
+      const at = now();
+      slideById.run(iso(at + ttlMs), sessionId, iso(at), iso(at + ttlMs - DEMO_SLIDE_STEP_MS));
     },
     purgeExpired() {
       const at = iso(now());

@@ -42,9 +42,15 @@ export const DEFAULT_PORT = 47110;
 const HOST = '127.0.0.1';
 /** Demo mode listens on every interface (the host's router needs it), on $PORT. */
 const DEMO_HOST = '0.0.0.0';
-/** A demo visitor's session lasts half an hour; at most this many are kept (the oldest go first). */
+/**
+ * A demo visitor's session ends half an hour after its last use (it slides while the visitor reads, T-0076); at most this many
+ * are kept (the least recently used go first).
+ */
 export const DEMO_SESSION_TTL_SECONDS = 30 * 60;
 export const DEMO_MAX_SESSIONS = 2000;
+/** Read grants in demo mode: at most this many in all, and per session (T-0076; normal mode keeps 32, `GRANT_MAX_LIVE`). */
+export const DEMO_GRANT_MAX_LIVE = 512;
+export const DEMO_GRANT_MAX_PER_SESSION = 4;
 /** How long a graceful stop lets requests being served finish before it cuts their connections. */
 export const DEFAULT_DRAIN_MS = 10_000;
 
@@ -133,10 +139,13 @@ export function parsePort(value: string | undefined): number {
   return Number(value);
 }
 
-/** Demo cookies are Lax, not Strict: a visitor arriving from the README link would otherwise lose the cookie on the redirect back. */
+/**
+ * Demo cookies are Lax, not Strict: a visitor arriving from the README link would otherwise lose the cookie on the redirect back.
+ * They carry no Max-Age: the session slides on the server (T-0076), so a fixed cookie lifetime would cut a reader off mid-book.
+ */
 function sessionCookie(token: string, demo: DemoSettings | null = null): string {
   return demo
-    ? `${SESSION_COOKIE_NAME}=${token}; HttpOnly;${demo.scheme === 'https' ? ' Secure;' : ''} SameSite=Lax; Path=/; Max-Age=${DEMO_SESSION_TTL_SECONDS}`
+    ? `${SESSION_COOKIE_NAME}=${token}; HttpOnly;${demo.scheme === 'https' ? ' Secure;' : ''} SameSite=Lax; Path=/`
     : `${SESSION_COOKIE_NAME}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL_SECONDS}`;
 }
 
@@ -168,7 +177,10 @@ function gateInput(parts: Parts, req: IncomingMessage, upgrade: boolean) {
     origin: req.headers.origin,
     upgrade,
     edgeHeader: parts.demo ? firstHeader(req.headers[DEMO_EDGE_HEADER]) : undefined,
-    hasSession: () => sessionCookieValues(req.headers.cookie).some((value) => parts.auth.isSessionValid(value)),
+    hasSession: () =>
+      sessionCookieValues(req.headers.cookie).some((value) =>
+        parts.demo ? parts.auth.useDemoSession(value, DEMO_SESSION_TTL_SECONDS * 1000) : parts.auth.isSessionValid(value),
+      ),
   };
 }
 
@@ -390,7 +402,16 @@ export async function startRuntime(options: RuntimeOptions): Promise<Runtime> {
     // One worker at a time, for imports and a restore's books alike (DES-0005).
     const slot = createWorkerSlot();
     runner = createJobRunner({ db, dataRoot, now, slot, ...options.overrides?.runner });
-    const grants = createReadGrants({ db, dataRoot, profileId: auth.profileId, contentOrigin: () => (demo ? `${demo.scheme}://${demo.contentHost}` : `http://localhost:${parts.port}`), now });
+    const grants = createReadGrants({
+      db,
+      dataRoot,
+      profileId: auth.profileId,
+      contentOrigin: () => (demo ? `${demo.scheme}://${demo.contentHost}` : `http://localhost:${parts.port}`),
+      now,
+      demo: demo
+        ? { maxLive: DEMO_GRANT_MAX_LIVE, maxPerSession: DEMO_GRANT_MAX_PER_SESSION, onUse: (sessionId) => auth.slideDemoSession(sessionId, DEMO_SESSION_TTL_SECONDS * 1000) }
+        : undefined,
+    });
     deletions = createDeletionService({ db, dataRoot, profileId: auth.profileId, grants, now, log, removeFolder: options.overrides?.removeFolder });
     // Every book that was being deleted when the runtime stopped is finished before it serves (DES-0004, I24); a failure is recorded, and Retry is offered.
     const resumed = await deletions.resume();

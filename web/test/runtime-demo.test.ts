@@ -58,7 +58,7 @@ test('demo runtime: edge secret and hosts are enforced; / gives a short Secure s
     assert.match(setCookie, /HttpOnly/);
     assert.match(setCookie, /Secure/);
     assert.match(setCookie, /SameSite=Lax/);
-    assert.match(setCookie, /Max-Age=1800/);
+    assert.doesNotMatch(setCookie, /Max-Age|Expires/); // the session slides on the server (T-0076)
     const cookie = sessionPair(first)!;
     const page = await send({ port, host: DEMO.appHost, path: '/', cookie, headers: EDGE });
     assert.equal(page.status, 200);
