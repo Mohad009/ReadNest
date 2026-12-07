@@ -58,6 +58,11 @@ given; with it off every rule above holds unchanged. What it changes:
   header); requests without a usable value share one count, so a missing header limits more, never less, and the runtime warns
   once. A browser that refuses cookies is redirected until the limit stops it. Steps:
   [deploy/demo/README.md](../deploy/demo/README.md).
+- **One site, two hosts.** On a PC the app (`127.0.0.1`) and the books (`localhost`) are different sites (DES-0002). In the
+  demo they are two subdomains of one domain, so they are the same site: a script inside a book, running on the content host
+  (the reader frames allow scripts), could set a `readnest_session` cookie for the whole domain, and the app host would then
+  see the visitor in that session. In a read-only demo with books the owner chose, that changes nothing a visitor can do or
+  see. A demo cookie named with the `__Host-` prefix would close it (milestone review at f3e5852; not done, for the owner).
 - **Books.** The demo's books are committed to the repository and public; add only books you may publish. They are imported at
   build time by the ordinary import pipeline, with the same isolation as on a PC; no visitor can import.
 
