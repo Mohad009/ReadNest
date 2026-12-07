@@ -11,6 +11,10 @@ mode opens and refuses is in [SECURITY.md](../../docs/SECURITY.md), "Demo mode".
 | `books/` | The books the demo shows. Empty: three sample books from the test corpus are used. |
 | `render.yaml` | The same Render settings as below, as a Blueprint (optional). |
 
+> **Not yet built.** This image has never been built by the project's own checks: the machine they run on has no Docker, and
+> no CI job builds it. The parts were tried separately (the seed script imports the sample books, and demo mode serves the
+> seeded folder), but **Render's first build is the first real build of the image.** If it fails, its log names the step.
+
 The steps below use two example host names. Use your own throughout:
 
 - **app host**, the address visitors open: `demo.example.com`

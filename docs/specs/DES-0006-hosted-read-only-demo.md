@@ -96,4 +96,4 @@ same in terms of what it opens and refuses; `deploy/demo/README.md` gives the de
   says to turn it off if books stop loading. Required before: accept (AC-007-6).
 - Delegated values the owner can change: 30-minute sliding sessions, 8-hour cap, 2000 sessions, 512 grants, 4 per session; the
   rate limit of 10 opens per 10 seconds per address (paths with `/api/books/` and `/open`).
-- The narrower Free-plan rate limit needs the owner's agreement. Required before: accept.
+- The narrower Free-plan rate limit was accepted by the owner on 7 December 2026 (relayed by HQ; PLAN.md, M-0007).
