@@ -445,6 +445,7 @@ export async function startRuntime(options: RuntimeOptions): Promise<Runtime> {
       runner,
       backups,
       restores,
+      demo: demo ? { appOrigin: `${demo.scheme}://${demo.appHost}` } : null,
     };
     uninstallServices = installServices(services);
 

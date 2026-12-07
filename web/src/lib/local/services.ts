@@ -48,6 +48,11 @@ export type LocalServices = {
   backups: BackupService;
   /** Restores from a full backup (DES-0005). */
   restores: RestoreService;
+  /**
+   * The hosted demo's settings that pages may know, or null outside demo mode. Only the app origin, which the reader frame page
+   * needs to talk to the app (T-0070); never the edge secret.
+   */
+  demo: { appOrigin: string } | null;
 };
 
 const KEY = Symbol.for('readnest.local-services');

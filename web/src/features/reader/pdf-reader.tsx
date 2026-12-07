@@ -142,17 +142,19 @@ export function PdfReader({
   );
 
   // The proxy listens before the frame is given its address, so its first message (frame-ready) is never missed.
+  // The content origin is the frame URL's own (T-0070): `http://localhost:<port>` locally, the content host in the hosted demo.
+  const frameOrigin = new URL(opened.frame_url).origin;
   useEffect(() => {
     const frame = frameRef.current;
     if (frame === null) return undefined;
-    const proxy = createFrameProxy({ target: window, frame, port: window.location.port, onMessage });
+    const proxy = createFrameProxy({ target: window, frame, port: window.location.port, origin: frameOrigin, onMessage });
     proxyRef.current = proxy;
     setListening(true);
     return () => {
       proxy.dispose();
       proxyRef.current = null;
     };
-  }, [onMessage]);
+  }, [onMessage, frameOrigin]);
 
   const zoomTo = (action: PdfZoomAction): void => proxyRef.current?.send({ type: 'zoom', action });
 

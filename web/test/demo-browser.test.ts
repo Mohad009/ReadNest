@@ -1,6 +1,7 @@
 // The read-only hosted demo in a real browser against the production build (T-0067; AC-007-4): the real server.ts in demo mode
 // on a data folder seeded by an ordinary run, reached under two fake host names that Chrome maps to 127.0.0.1, with the edge
-// header added the way Cloudflare's Transform Rule adds it. A TXT book keeps the test off the EPUB/PDF frame origins (T-0070).
+// header added the way Cloudflare's Transform Rule adds it. A TXT, an EPUB and a PDF book are read; the EPUB and PDF through the
+// content host, which needs the open route (T-0076) and the demo's frame origins (T-0070).
 // Needs a current build (`npm --prefix web run build`): without one it is skipped, or fails under `npm run test:browser`.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -21,6 +22,7 @@ type Page = {
   locator: (selector: string) => Locator;
   evaluate: <T, A>(body: (arg: A) => T | Promise<T>, arg?: A) => Promise<T>;
   url: () => string;
+  frames: () => { url: () => string; evaluate: <T>(body: () => T) => Promise<T> }[];
   on: (event: string, handler: (arg: any) => void) => void; // eslint-disable-line @typescript-eslint/no-explicit-any
 };
 
@@ -51,10 +53,14 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
   // Seed: an ordinary run imports one book into a data folder, then stops and keeps it.
   const seed = await runtime.startRuntime();
   const dataDir = seed.dataDir;
+  let epubId = '';
+  let pdfId = '';
   try {
     const signIn = await fetch(`${seed.origin}/launch/${seed.launchToken}`, { redirect: 'manual' });
     const cookie = signIn.headers.get('set-cookie')!.split(';')[0]!;
     await books.importReady(seed, cookie, 'the-quiet-tide.txt', books.fixture('txt/the-quiet-tide.txt'));
+    epubId = (await books.importReady(seed, cookie, 'the-lantern-walk.epub', books.fixture('epub/the-lantern-walk.epub'))).book_id;
+    pdfId = (await books.importReady(seed, cookie, 'the-river-notebook.pdf', books.fixture('pdf/the-river-notebook.pdf'))).book_id;
   } finally {
     await seed.stop({ keepData: true });
   }
@@ -146,6 +152,35 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
     assert.ok(refusedSaves.some((entry) => entry.startsWith('PUT ')), `a position save was sent and refused: ${refusedSaves.join(' | ')}`);
     await new Promise((r) => setTimeout(r, 500));
     assert.equal(await page.getByText(/Not saved/i).first().isVisible().catch(() => false), false, 'no save error shown');
+
+    // An EPUB and a PDF open through the content host: the open route is let through (T-0076), and the app and its frame accept
+    // each other's messages on the demo's two origins (T-0070). Book text in a frame on the content host means the frame was
+    // told to open the book; the PDF's "of N" pages means the app heard back from it.
+    const frameText = async (): Promise<string> => {
+      let text = '';
+      for (const frame of page.frames()) {
+        if (!/^(http:\/\/books\.example\.test:|blob:|about:srcdoc)/.test(frame.url())) continue;
+        text += await frame.evaluate(() => document.body?.innerText ?? '').catch(() => '');
+      }
+      return text;
+    };
+    problems.length = 0; // the forced write and the /launch/ visit above were meant to fail
+    await page.goto(`http://${appHost}/books/${epubId}`);
+    let epubText = '';
+    for (let i = 0; i < 200 && epubText.trim().length < 40; i += 1) {
+      await new Promise((r) => setTimeout(r, 100));
+      epubText = await frameText();
+    }
+    assert.ok(epubText.trim().length >= 40, `the EPUB shows in its frame: ${JSON.stringify(epubText.slice(0, 200))}\n${problems.join('\n')}`);
+    assert.ok(page.frames().some((frame) => frame.url().startsWith(`http://${contentHost}/r/`)), 'the frame is on the content host');
+
+    await page.goto(`http://${appHost}/books/${pdfId}`);
+    await page.getByText(/^of \d+$/).first().waitFor({ state: 'visible', timeout: 30_000 }).catch(async (error: unknown) => {
+      throw new Error(`the PDF did not report its pages: ${await page.evaluate(() => document.body.innerText.slice(0, 400))}\n${problems.join('\n')}\n${String(error)}`);
+    });
+    // Reading writes nothing (T-0076 lets only the open route through), and nothing else failed on the way.
+    const unexpected = problems.filter((line) => !/^403 .*\/progress/.test(line) && !/^console: Failed to load resource: the server responded with a status of 403/.test(line));
+    assert.deepEqual(unexpected, [], 'no other refusal or error');
   } finally {
     await browser?.close();
     child.kill();

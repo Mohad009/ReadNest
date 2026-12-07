@@ -105,6 +105,31 @@ test('the app proxy takes messages from the frame window on the content origin o
   assert.equal(posted.length, 1, 'nothing is posted after dispose');
 });
 
+test('in the hosted demo the proxy uses the content origin it is given, and nothing else (T-0070)', () => {
+  let listener: ((event: MessageEvent) => void) | null = null;
+  const target = {
+    addEventListener: (_type: string, fn: EventListener) => {
+      listener = fn as (event: MessageEvent) => void;
+    },
+    removeEventListener: () => {
+      listener = null;
+    },
+  };
+  const posted: Array<[unknown, string]> = [];
+  const frameWindow = { postMessage: (message: unknown, origin: string): void => void posted.push([message, origin]) } as unknown as Pick<Window, 'postMessage'>;
+  const received: FrameToAppMessage[] = [];
+  const proxy = createFrameProxy({ target, frame: { contentWindow: frameWindow }, port: '', origin: 'https://books.example.test', onMessage: (message) => received.push(message) });
+  const deliver = (origin: string, data: unknown) => listener?.({ origin, source: frameWindow, data } as MessageEvent);
+  deliver('http://localhost:', { type: 'frame-ready' });
+  deliver('https://demo.example.test', { type: 'frame-ready' });
+  deliver('http://books.example.test', { type: 'frame-ready' });
+  deliver('https://books.example.test', { type: 'frame-ready' });
+  assert.deepEqual(received, [{ type: 'frame-ready' }]);
+  proxy.send({ type: 'go-chapter', step: 1 });
+  assert.deepEqual(posted, [[{ type: 'go-chapter', step: 1 }, 'https://books.example.test']]);
+  proxy.dispose();
+});
+
 test('the frame page and its scripts make no Next.js request: no router, link, refresh or server action (F1)', () => {
   const root = path.join(import.meta.dirname, '..');
   const files = ['app/r/[grant]/page.tsx', 'src/features/reader/frame/frame-app.tsx', 'src/features/reader/adapters/epub.ts', 'src/features/reader/adapters/epub-model.ts', 'src/features/reader/adapters/epub-references.ts', 'src/features/reader/frame-protocol.ts'];
