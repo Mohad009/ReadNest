@@ -596,3 +596,40 @@ test('demo: a grant in use keeps its session alive; an unused one ends with the 
     assert.equal((await onDemoContent(f, `/r/${reading}/publication.json`)).status, 404, 'unused for half an hour, it ends');
   }, DEMO);
 });
+
+// T-0077: the hosted demo is read-only, so reading changes nothing in the shared library; outside the demo, opening marks the book.
+function seedTxt(f: Fixture, text: string): string {
+  const id = insertBook(f, 'txt', sha(text));
+  f.runtime.db.prepare('UPDATE books SET text_length = ? WHERE id = ?').run(text.length, id);
+  writeFileSync(path.join(f.runtime.dataRoot, 'books', id, 'original'), text);
+  writeFileSync(path.join(f.runtime.dataRoot, 'books', id, 'prepared', 'text.txt'), text);
+  return id;
+}
+const bookRow = (f: Fixture, id: string): unknown => ({ ...(f.runtime.db.prepare('SELECT last_opened_at, reading_status, revision FROM books WHERE id = ?').get(id) as object) });
+
+test('demo: opening an EPUB or PDF and reading a TXT book leave the book rows unchanged', async () => {
+  await withContentRuntime(async (f) => {
+    const ids = [seedEpub(f, LANTERN), seedPdf(f)];
+    const txt = seedTxt(f, 'The tide came in quietly.');
+    const before = [...ids, txt].map((id) => bookRow(f, id));
+    for (const id of ids) await opened(f, id);
+    const read = await f.runtime.services.reader.openText(txt);
+    assert.equal(read.kind, 'text');
+    assert.deepEqual([...ids, txt].map((id) => bookRow(f, id)), before);
+    assert.deepEqual(before[0], { last_opened_at: null, reading_status: 'to_read', revision: (before[0] as { revision: number }).revision });
+  }, DEMO);
+});
+
+test('outside the demo, opening an EPUB and reading a TXT book still mark them opened and Reading', async () => {
+  await withContentRuntime(async (f) => {
+    const epub = seedEpub(f, LANTERN);
+    const txt = seedTxt(f, 'The tide came in quietly.');
+    await opened(f, epub);
+    assert.equal((await f.runtime.services.reader.openText(txt)).kind, 'text');
+    for (const id of [epub, txt]) {
+      const row = bookRow(f, id) as { last_opened_at: string | null; reading_status: string };
+      assert.ok(row.last_opened_at !== null, `${id} has a last-opened time`);
+      assert.equal(row.reading_status, 'reading');
+    }
+  });
+});

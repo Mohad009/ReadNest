@@ -34,7 +34,7 @@ export type OpenOutcome = { kind: 'opened'; data: OpenedBook } | { kind: 'refuse
 export type ReadGrants = {
   /**
    * Opens a ready EPUB or PDF for the caller: checks its prepared manifest against the book, sets `last_opened_at` and moves
-   * an unread book to Reading (as TXT does), and creates the grant. `cookieHeader` is the request's Cookie header; the gate has
+   * an unread book to Reading (as TXT does; neither in demo mode, T-0077), and creates the grant. `cookieHeader` is the request's Cookie header; the gate has
    * already required a valid session, which is looked up again here to bind the grant to it. `id` is a UUID already parsed.
    */
   open(id: string, cookieHeader: string | null): Promise<OpenOutcome>;
@@ -124,7 +124,8 @@ export function createReadGrants({ db, dataRoot, profileId, contentOrigin, now =
       if (!book || book.format === 'txt' || book.content_hash !== before.content_hash) return refused(404, 'not_found');
 
       const at = now();
-      markOpened.run(iso(at), id);
+      // The hosted demo is read-only: opening a book there changes nothing in the shared library (T-0077).
+      if (!demo) markOpened.run(iso(at), id);
       const grant = newToken();
       if (demo) {
         // The session's own grants, least recently used first (the Map's order); the oldest go until one more fits.

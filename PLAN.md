@@ -43,7 +43,7 @@ Tasks:
   Before: `frame-protocol.ts` hard-coded `http://127.0.0.1:<port>` (app) and `http://localhost:<port>` (content) for `postMessage`, so in the demo an EPUB/PDF could not talk to its frame.
 - [x] T-0067 — Read-only interface and banner (AC-007-4)
   The client learns demo mode from a read-only runtime answer; write actions are hidden in the library, details, reader and backup screens; slim banner "Demo: read-only. Download Readnest to use your own books." linking to https://github.com/Mohad009/ReadNest; a refused reading-position save stays quiet. Browser test in demo mode with fake hosts: a book opens, no write control shows, a forced POST gets 403 `demo_read_only`, `/launch/` and a request without the edge header are refused.
-- [ ] T-0077 — Reading in the demo changes nothing (reviewer of 7445099, S1)
+- [x] T-0077 — Reading in the demo changes nothing (reviewer of 7445099, S1)
   In demo mode `markOpened` is skipped in `reader.ts` (TXT `GET`) and `grants.ts` (EPUB/PDF open), so a visitor never changes `last_opened_at`, the reading status or the revision of the shared library. Test: reading a TXT book and opening an EPUB in demo mode leave the book row unchanged; normal mode still marks it.
 - [ ] T-0078 — Demo session-expired message (reviewer of 7445099, S2)
   In demo mode the client's session-expired message and `pages.ts`'s `SESSION_EXPIRED_PAGE` say to reload the page (a new session comes with it) instead of asking for a launch link. The sliding session itself is in T-0076.

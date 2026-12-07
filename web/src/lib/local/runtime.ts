@@ -433,7 +433,7 @@ export async function startRuntime(options: RuntimeOptions): Promise<Runtime> {
       bookEdits: createBookEditService({ db, profileId: auth.profileId, library, now }),
       collections: createCollectionService({ db, profileId: auth.profileId, now }),
       deletions,
-      reader: createBookReader({ db, dataRoot, profileId: auth.profileId, now }),
+      reader: createBookReader({ db, dataRoot, profileId: auth.profileId, now, readOnly: demo !== null }),
       exports: createExportService({ db, dataRoot, profileId: auth.profileId, prepared, now }),
       grants,
       progress: createProgressService({ db, profileId: auth.profileId, prepared, now }),
