@@ -1,35 +1,17 @@
 'use client';
-// Demo mode in the browser (DES-0006, "Hosted demo"). The runtime answers GET /api/demo; when it says demo, the page gets
-// `data-demo` on <html> (globals.css hides everything marked `data-write`), a slim banner, and `useDemo()` is true for the
-// components that must not render a write action at all. The gate refuses every write anyway: this only keeps the page honest.
-import { asksRuntime } from './demo-paths.ts';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+// Demo mode in the browser (DES-0006, "Hosted demo"). The root layout learns it from the runtime with the page (T-0079) and puts
+// `data-demo` on <html> (globals.css hides everything marked `data-write`); here it shows a slim banner and makes `useDemo()` true
+// for the components that must not render a write action at all. The gate refuses every write anyway: this only keeps the page honest.
+import { createContext, useContext, type ReactNode } from 'react';
 
 export const DEMO_REPO_URL = 'https://github.com/Mohad009/ReadNest';
 
 const DemoContext = createContext(false);
 
-/** True in the read-only hosted demo. False until the runtime has said so, and always false in the downloaded app. */
+/** True in the read-only hosted demo; always false in the downloaded app. */
 export const useDemo = (): boolean => useContext(DemoContext);
 
-export function DemoProvider({ children }: { children: ReactNode }) {
-  const [demo, setDemo] = useState(false);
-  useEffect(() => {
-    if (!asksRuntime(window.location.pathname)) return undefined;
-    let live = true;
-    fetch('/api/demo', { credentials: 'same-origin', cache: 'no-store' })
-      .then((response) => (response.ok ? (response.json() as Promise<{ data?: { demo?: unknown } }>) : null))
-      .then((body) => {
-        if (live && body?.data?.demo === true) {
-          document.documentElement.dataset.demo = '1';
-          setDemo(true);
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, []);
+export function DemoProvider({ demo, children }: { demo: boolean; children: ReactNode }) {
   return (
     <DemoContext.Provider value={demo}>
       {demo ? (

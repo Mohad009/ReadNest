@@ -11,7 +11,7 @@ import { SESSION_TTL_SECONDS, createAuthStore, newToken, secretsMatch, type Auth
 import { createContentServer, enforceContentHeaders, isBuildAsset, setContentHeaders, setFrameAncestor, type ContentServer } from './content.ts';
 import { assertUsableDataFolder } from './data-folder.ts';
 import { openDatabase, type DatabaseSync } from './database.ts';
-import { DEMO_EDGE_HEADER, DemoConfigError, readDemoSettings, type DemoSettings } from './demo.ts';
+import { DEMO_EDGE_HEADER, DEMO_PAGE_HEADER, DemoConfigError, readDemoSettings, type DemoSettings } from './demo.ts';
 import { decideGate, sessionCookieValues } from './gate.ts';
 import { createReadGrants } from './grants.ts';
 import { createImportService, type ImportOptions } from './imports.ts';
@@ -72,7 +72,8 @@ export type App = { handle: AppHandler; close?: () => Promise<void> };
 export type RuntimeOptions = {
   env?: Readonly<Record<string, string | undefined>>;
   /** Called once the port is known. Next.js is prepared here in production. */
-  createApp: (info: { port: number }) => Promise<App>;
+  /** `demo` is true in the hosted demo (T-0079): the app binds as the runtime does, without reading the environment again. */
+  createApp: (info: { port: number; demo: boolean }) => Promise<App>;
   now?: () => number;
   /** The build's static output (`.next/static`): the content host serves files from it under /_next/static/ and nothing else outside /r/. */
   staticDir?: string;
@@ -197,6 +198,9 @@ function handleRequest(parts: Parts, req: IncomingMessage, res: ServerResponse, 
   const head = method === 'HEAD';
   const decision = decideGate(gateInput(parts, req, false), parts.port, parts.demo);
 
+  // Only the runtime says whether a page is the hosted demo's (T-0079): a client's own copy of the header is dropped, and it is
+  // set below for app-host requests in demo mode. The root layout reads it; the frame page on the content host never has it.
+  delete req.headers[DEMO_PAGE_HEADER];
   switch (decision.kind) {
     case 'refuse':
       // Every response from the content origin carries its headers, a refusal too (DES-0002, rule 6).
@@ -235,7 +239,10 @@ function handleRequest(parts: Parts, req: IncomingMessage, res: ServerResponse, 
       // The gate has let it through (Host, Origin for changes, session); a backup's file is sent here, not by Next.js.
       const backupFile = BACKUP_FILE_PATH.exec(req.url ?? '');
       if (backupFile !== null) parts.backups.serveFile(req, res, backupFile[1]);
-      else handOver(parts, req, res, expectContinue);
+      else {
+        if (parts.demo) req.headers[DEMO_PAGE_HEADER] = '1';
+        handOver(parts, req, res, expectContinue);
+      }
       return;
     }
     case 'content-static':
@@ -482,7 +489,7 @@ export async function startRuntime(options: RuntimeOptions): Promise<Runtime> {
     parts.origin = demo ? `${demo.scheme}://${demo.appHost}` : `http://${HOST}:${boundPort}`;
     if (demo) setFrameAncestor(parts.origin);
 
-    app = await options.createApp({ port: boundPort });
+    app = await options.createApp({ port: boundPort, demo: demo !== null });
     writeRuntimeFile(dataRoot, { pid: process.pid, port: boundPort, control_secret: controlSecret });
     wroteRuntimeFile = true;
     runner.wake(); // jobs requeued by reconcile resume now that the app is up

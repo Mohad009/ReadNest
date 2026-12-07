@@ -2,6 +2,8 @@
 // checks the four settings; a missing or malformed value stops the start with a one-line reason instead of a half-open demo.
 
 export const DEMO_EDGE_HEADER = 'x-readnest-edge';
+/** Set by the runtime, never by a client, on app-host requests it hands to Next.js in demo mode (T-0079). */
+export const DEMO_PAGE_HEADER = 'x-readnest-demo-page';
 
 export type DemoSettings = {
   /** Host header of the app origin, exactly as the edge forwards it (no scheme, no path). */

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import type { ApiError } from '../src/lib/contracts.ts';
-import { DEMO_EDGE_HEADER, type DemoSettings } from '../src/lib/local/demo.ts';
+import { DEMO_EDGE_HEADER, DEMO_PAGE_HEADER, type DemoSettings } from '../src/lib/local/demo.ts';
 import { createAuthStore } from '../src/lib/local/auth.ts';
 import { DEMO_SESSION_EXPIRED_PAGE } from '../src/lib/local/pages.ts';
 import { StartupError, startRuntime, type App, type Runtime } from '../src/lib/local/runtime.ts';
@@ -130,4 +130,34 @@ test('T-0078: a demo page refused for want of a session says to reload, not to r
     const get = await send({ port: runtime.port, host: DEMO.appHost, path: '/library', headers: { ...EDGE, cookie: 'readnest_session=' + 'A'.repeat(43) } });
     assert.equal(get.status, 303, 'a GET with a dead cookie gets a new session instead');
   });
+});
+
+test('T-0079: only the runtime marks a page as the demo\'s: app-host requests in demo mode, never a client\'s copy, never outside the demo', async () => {
+  const seen: (string | undefined)[] = [];
+  const recordingApp = async (): Promise<App> => ({
+    handle(req, res) {
+      seen.push(req.headers[DEMO_PAGE_HEADER] as string | undefined);
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end('<h1>app</h1>');
+    },
+  });
+  const dir = mkdtempSync(path.join(scratch, 'data-'));
+  const demo = await startRuntime({ env: { PORT: '0', READNEST_DATA_DIR: dir }, createApp: recordingApp, demo: DEMO });
+  try {
+    const cookie = sessionPair(await send({ port: demo.port, host: DEMO.appHost, path: '/', headers: EDGE }))!;
+    await send({ port: demo.port, host: DEMO.appHost, path: '/', cookie, headers: { ...EDGE, [DEMO_PAGE_HEADER]: '0' } });
+    assert.deepEqual(seen, ['1'], 'set by the runtime, whatever the client sent');
+  } finally {
+    await demo.stop();
+  }
+  seen.length = 0;
+  const local = await startRuntime({ env: { READNEST_PORT: '0', READNEST_DATA_DIR: mkdtempSync(path.join(scratch, 'data-')) }, createApp: recordingApp });
+  try {
+    const token = local.launchLink.slice(local.launchLink.lastIndexOf('/') + 1);
+    const cookie = sessionPair(await send({ port: local.port, path: `/launch/${token}` }))!;
+    await send({ port: local.port, path: '/', cookie, headers: { [DEMO_PAGE_HEADER]: '1' } });
+    assert.deepEqual(seen, [undefined], 'a client cannot turn demo mode on in the downloaded app');
+  } finally {
+    await local.stop();
+  }
 });

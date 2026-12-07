@@ -15,12 +15,12 @@ const webDir = import.meta.dirname;
 const print = console.log.bind(console);
 console.log = console.info = console.error;
 
-async function createNextApp({ port }: { port: number }): Promise<App> {
+async function createNextApp({ port, demo }: { port: number; demo: boolean }): Promise<App> {
   if (!existsSync(path.join(webDir, '.next', 'BUILD_ID'))) {
     throw new Error('There is no production build yet. Run npm run build in the web folder, then start again.');
   }
   const { default: next } = await import('next');
-  const app = next({ dev: false, dir: webDir, hostname: process.env.READNEST_DEMO === '1' ? '0.0.0.0' : '127.0.0.1', port });
+  const app = next({ dev: false, dir: webDir, hostname: demo ? '0.0.0.0' : '127.0.0.1', port });
   await app.prepare();
   const handle = app.getRequestHandler();
   return { handle: (req, res) => handle(req, res), close: () => app.close() };

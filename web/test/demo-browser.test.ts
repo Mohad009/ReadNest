@@ -61,6 +61,10 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
     await books.importReady(seed, cookie, 'the-quiet-tide.txt', books.fixture('txt/the-quiet-tide.txt'));
     epubId = (await books.importReady(seed, cookie, 'the-lantern-walk.epub', books.fixture('epub/the-lantern-walk.epub'))).book_id;
     pdfId = (await books.importReady(seed, cookie, 'the-river-notebook.pdf', books.fixture('pdf/the-river-notebook.pdf'))).book_id;
+    // The downloaded app's pages are never marked as the demo, whatever a client sends (T-0079).
+    const local = await (await fetch(`${seed.origin}/`, { headers: { cookie, 'x-readnest-demo-page': '1' } })).text();
+    assert.doesNotMatch(local, /<html[^>]*data-demo/, 'the local app page is not marked');
+    assert.doesNotMatch(local, /data-testid="demo-banner"/, 'the local app page has no banner');
   } finally {
     await seed.stop({ keepData: true });
   }
@@ -95,6 +99,8 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
     const problems: string[] = [];
     page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
     page.on('pageerror', (e) => problems.push(`pageerror: ${String(e)}`));
+    const demoAsks: string[] = [];
+    page.on('request', (r) => r.url().includes('/api/demo') && demoAsks.push(r.url()));
     const refusedSaves: string[] = [];
     page.on('response', (r) => {
       if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`);
@@ -102,6 +108,10 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
     });
     await page.goto(`http://${appHost}/`);
 
+    // The page comes from the server already marked read-only (T-0079): no flash of write controls, no request to ask.
+    const served = await page.evaluate(async () => (await fetch('/')).text());
+    assert.match(served, /<html[^>]*data-demo="1"/, 'the served HTML is marked');
+    assert.match(served, /data-testid="demo-banner"/, 'the banner is in the served HTML');
     // The banner, with its link, and the book.
     await page.locator('[data-testid="demo-banner"]').waitFor({ state: 'visible', timeout: 20_000 });
     assert.equal(await page.locator('[data-testid="demo-banner"] a').first().getAttribute('href'), 'https://github.com/Mohad009/ReadNest');
@@ -181,6 +191,7 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
     // Reading writes nothing (T-0076 lets only the open route through), and nothing else failed on the way.
     const unexpected = problems.filter((line) => !/^403 .*\/progress/.test(line) && !/^console: Failed to load resource: the server responded with a status of 403/.test(line));
     assert.deepEqual(unexpected, [], 'no other refusal or error');
+    assert.deepEqual(demoAsks, [], 'the page never asks /api/demo');
   } finally {
     await browser?.close();
     child.kill();
