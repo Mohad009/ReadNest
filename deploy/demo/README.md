@@ -102,11 +102,13 @@ the whole header with the secret, so a doubled header is refused, not accepted.
    turn it off again and rely on the challenge and the rate limit.
 3. **Security** → **WAF** → **Rate limiting rules** → **Create rule**:
    - Name: `Readnest demo opens`
-   - Expression: **Edit expression**, `(http.request.uri.path contains "/open")`
+   - Expression: **Edit expression**,
+     `(http.request.uri.path contains "/api/books/" and http.request.uri.path contains "/open")`
    - Characteristics: **IP**. When rate exceeds: `10` requests per `10 seconds`. Action: **Block** for `10 seconds` → **Deploy**.
 
    This fits Cloudflare's Free plan, which allows one rate-limiting rule, matching on the path only, counting by IP, over
-   10 seconds. Opening an EPUB or PDF (`POST /api/books/<id>/open`) makes a read grant; Readnest keeps at most 512 in all and
+   10 seconds, with the path matched by `contains` only: book files inside the reader (under `/r/`) are not counted, and nothing
+   else under `/api/books/` has `/open` in its path. Opening an EPUB or PDF (`POST /api/books/<id>/open`) makes a read grant; Readnest keeps at most 512 in all and
    4 per session, so without a limit one address could push other readers' open books out. A new demo session, made by any
    page visited without the cookie, is held back by the challenge above, and Readnest keeps at most 2000 sessions, dropping the
    least recently used. On a paid plan you can widen this rule to requests without the cookie as well:

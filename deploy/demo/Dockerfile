@@ -15,9 +15,9 @@ COPY web web
 RUN npm --prefix web run build
 
 COPY deploy/demo deploy/demo
-# Seed the library: the owner's books if there are any, else the sample books. Readnest runs in its ordinary local mode for this.
+# Seed the library: the owner's books if there is any EPUB, PDF or TXT (any case), else the sample books. Readnest runs in its ordinary local mode for this.
 RUN set -eu; \
-    if ls deploy/demo/books/*.epub deploy/demo/books/*.pdf deploy/demo/books/*.txt >/dev/null 2>&1; then src=deploy/demo/books; \
+    if find deploy/demo/books -maxdepth 1 -type f \( -iname '*.epub' -o -iname '*.pdf' -o -iname '*.txt' \) | grep -q .; then src=deploy/demo/books; \
     else src="web/tests/fixtures/txt/the-quiet-tide.txt web/tests/fixtures/epub/the-lantern-walk.epub web/tests/fixtures/pdf/the-river-notebook.pdf"; fi; \
     node deploy/demo/seed.ts /data $src; \
     rm -rf web/tests deploy/demo/books; \

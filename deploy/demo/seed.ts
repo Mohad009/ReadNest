@@ -18,6 +18,9 @@ function fail(message: string): never {
   process.exit(1);
 }
 
+/** A failure once Readnest is running: thrown, so the `finally` below stops Readnest before the script exits. */
+class SeedFailure extends Error {}
+
 /** Every book file named, or found directly in a folder named, sorted by name. */
 function bookFiles(paths: string[]): string[] {
   const files: string[] = [];
@@ -42,24 +45,32 @@ const server = spawn(process.execPath, [path.join(import.meta.dirname, '..', '..
 let output = '';
 server.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()));
 server.stderr.on('data', (chunk: Buffer) => process.stderr.write(chunk));
-const exited = new Promise<number | null>((resolve) => server.once('exit', (code) => resolve(code)));
+let running = true;
+const exited = new Promise<number | null>((resolve) =>
+  server.once('exit', (code) => {
+    running = false;
+    resolve(code);
+  }),
+);
 
 async function waitFor<T>(check: () => T | null | Promise<T | null>, what: string, timeoutMs: number): Promise<T> {
   const until = Date.now() + timeoutMs;
   for (;;) {
     const value = await check();
     if (value !== null) return value;
-    if (Date.now() > until) fail(`timed out waiting for ${what}`);
+    if (!running) throw new SeedFailure(`Readnest stopped while waiting for ${what}`);
+    if (Date.now() > until) throw new SeedFailure(`timed out waiting for ${what}`);
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
 }
 
+let failure: string | null = null;
 try {
   const launch = await waitFor(() => /Launch link \(works once\): (\S+)/.exec(output)?.[1] ?? null, 'Readnest to start', 60_000);
   const origin = new URL(launch).origin;
   const signIn = await fetch(launch, { redirect: 'manual' });
   const cookie = signIn.headers.get('set-cookie')?.split(';')[0];
-  if (signIn.status !== 303 || !cookie) fail(`the launch link did not sign in (${signIn.status})`);
+  if (signIn.status !== 303 || !cookie) throw new SeedFailure(`the launch link did not sign in (${signIn.status})`);
 
   for (const file of books) {
     const name = path.basename(file);
@@ -73,7 +84,7 @@ try {
       console.log(`seed: ${name} is the same file as a book already imported; skipped`);
       continue;
     }
-    if (response.status !== 202 || !body.data?.import_id) fail(`${name} was refused: ${response.status} ${body.error?.code ?? ''}`);
+    if (response.status !== 202 || !body.data?.import_id) throw new SeedFailure(`${name} was refused: ${response.status} ${body.error?.code ?? ''}`);
     const importId = body.data.import_id;
     const settled = await waitFor(
       async () => {
@@ -83,12 +94,15 @@ try {
       `${name} to be prepared`,
       SETTLE_MS,
     );
-    if (settled.state !== 'ready') fail(`${name} could not be prepared: ${settled.state} ${settled.error_code ?? ''}`);
+    if (settled.state !== 'ready') throw new SeedFailure(`${name} could not be prepared: ${settled.state} ${settled.error_code ?? ''}`);
     console.log(`seed: ${name} is ready`);
   }
   console.log(`seed: ${books.length} book(s) in ${path.resolve(dataDir)}`);
+} catch (error) {
+  failure = error instanceof SeedFailure ? error.message : `unexpected error: ${error instanceof Error ? error.message : String(error)}`;
 } finally {
-  server.kill('SIGTERM');
+  if (running) server.kill('SIGTERM');
   const code = await exited;
   if (code !== 0 && code !== null) console.error(`seed: Readnest stopped with code ${code}`);
 }
+if (failure !== null) fail(failure);
