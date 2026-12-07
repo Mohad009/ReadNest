@@ -1,17 +1,19 @@
 # Agent instructions (wf-lite)
 
-This project uses **wf-lite**: one plan file, fast checks per task, one gate per milestone.
+This project uses **wf-lite**: one plan file, fast checks per task, small task reviews, one gate per milestone.
 
 - Plan: `PLAN.md` — the active milestone, its acceptance criteria and `- [ ]` tasks, upcoming and completed milestones, decisions.
-- Settings: `wf-lite.json` — `checks.fast`, `checks.full`, `run`, `walk`, `trusted_branch`.
+- Settings: `wf-lite.json` — `checks.fast`, `checks.full`, `run`, `walk`, `trusted_branch`, `task_review`, `trivial`, `history_dir`, `milestone_size`.
 - Procedure: `.agents/skills/workflow-lite/SKILL.md`.
 - Tool: `node scripts/wf-lite.mjs status` names the next action. Start every session with it.
-- Reviewers: `.claude/agents/milestone-reviewer.md` and `.claude/agents/trial-walker.md`, always launched in a fresh context with only the packet or brief.
+- Reviewers: `.claude/agents/task-reviewer.md`, `.claude/agents/milestone-reviewer.md` and `.claude/agents/trial-walker.md`, always launched in a fresh context with only the packet or brief.
+- History: `docs/history/` (or `history_dir`) — one committed file per completed milestone with its gate record; read it for past milestones, do not edit it.
 
 Rules:
 - Only the owner accepts a milestone, explicitly, in their own words.
 - Do not weaken checks, skip tests or edit verdict files by hand.
-- `.wf-lite/` holds local evidence and is not committed.
+- `.wf-lite/` holds local evidence and is not committed; `done` writes the lasting gate record to `history_dir`.
+- `done --force` needs `--reason`, and only on the owner's explicit override.
 - If `docs/workflow/` exists, it is the archive of the previous workflow: read it for history, do not edit it.
 
 ## Rolling back to agent-workflow
