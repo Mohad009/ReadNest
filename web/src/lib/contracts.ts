@@ -8,6 +8,7 @@ export const SESSION_COOKIE_NAME = 'readnest_session';
 export type ErrorCode =
   | 'host_refused'
   | 'origin_refused'
+  | 'demo_read_only'
   | 'session_expired'
   | 'control_refused'
   | 'not_found'

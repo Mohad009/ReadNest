@@ -8,6 +8,7 @@ import type { ApiError, ApiSuccess, ErrorCode } from '../contracts.ts';
 const MESSAGES: Partial<Record<ErrorCode, string>> = {
   host_refused: 'This request did not use the address Readnest runs at, so it was refused.',
   origin_refused: 'This request did not come from the Readnest page, so it was refused.',
+  demo_read_only: 'This is the read-only demo, so nothing can be changed. Download Readnest to use your own books.',
   session_expired:
     'Your Readnest session has ended or was never started. Run npm run open in the web folder to get a new link; anything unsaved stays in this tab.',
   control_refused: 'This request needs the control secret that the running Readnest keeps in its data folder.',

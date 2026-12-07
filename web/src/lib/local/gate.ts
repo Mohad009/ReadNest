@@ -9,6 +9,8 @@
 // localhost:<port> is the content origin, which serves only GET and HEAD under /r/<grant>/ and the build's static
 // assets, reads no cookie, and refuses everything else with 403 `host_refused`.
 import { SESSION_COOKIE_NAME, type ErrorCode } from '../contracts.ts';
+import { secretsMatch } from './auth.ts';
+import type { DemoSettings } from './demo.ts';
 
 /** Methods that only read. Anything else must carry the exact Origin (DES-0001 lists POST, PUT, PATCH, DELETE). */
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -24,6 +26,8 @@ export type GateRequest = {
   origin: string | undefined;
   /** A WebSocket (or other) upgrade request. */
   upgrade: boolean;
+  /** The `x-readnest-edge` header; read only in demo mode. */
+  edgeHeader?: string | undefined;
   /** Asked only when the session decides the outcome, so refused requests cost no database read. */
   hasSession: () => boolean;
 };
@@ -33,6 +37,8 @@ export type GateDecision =
   | { kind: 'launch'; token: string }
   | { kind: 'control' }
   | { kind: 'pass' }
+  /** Demo mode only: a visitor with no session asked for `/`; the runtime issues a short-lived session and redirects back. */
+  | { kind: 'demo-session' }
   /** Content host: a GET or HEAD under /r/. The grant and the path are checked by the content server (DES-0002, rules 4 and 5). */
   | { kind: 'content-grant'; pathname: string }
   /** Content host: a path under /_next/static/ with no dot segment; the runtime serves it only if the build has that file. */
@@ -115,7 +121,39 @@ function decideContent(request: GateRequest, method: string, pathname: string | 
   return refused;
 }
 
-export function decideGate(request: GateRequest, port: number): GateDecision {
+/**
+ * Demo mode (SECURITY.md, "Demo mode"): the two configured hosts replace 127.0.0.1/localhost, every request must carry the
+ * edge secret, nothing may change, and the launch and control routes do not exist. Nobody launches a demo, so a visitor with
+ * no session who asks for `/` is given one.
+ */
+function decideDemoGate(request: GateRequest, demo: DemoSettings): GateDecision {
+  const method = request.method.toUpperCase();
+  const pathname = pathnameOf(request.url);
+  const onContent = request.host === demo.contentHost;
+  if (!onContent && request.host !== demo.appHost) return { kind: 'refuse', status: 403, code: 'host_refused', json: true };
+  if (typeof request.edgeHeader !== 'string' || !secretsMatch(request.edgeHeader, demo.edgeSecret)) {
+    return { kind: 'refuse', status: 403, code: 'host_refused', json: true };
+  }
+  // The production app has no WebSocket endpoints, so a demo has no use for an upgrade either.
+  if (request.upgrade) return { kind: 'refuse', status: 403, code: 'host_refused', json: true };
+  if (!READ_METHODS.has(method)) return { kind: 'refuse', status: 403, code: 'demo_read_only', json: true };
+  if (onContent) return decideContent(request, method, pathname);
+
+  if (pathname === null) return { kind: 'refuse', status: 400, code: 'invalid_request', json: true };
+  if (reachesContentRoute(pathname)) return { kind: 'refuse', status: 404, code: 'not_found', json: true };
+  if (pathname.startsWith(LAUNCH_PREFIX) || pathname === '/launch' || pathname.startsWith('/__control')) {
+    return { kind: 'refuse', status: 404, code: 'not_found', json: true };
+  }
+  if (!request.hasSession()) {
+    if (pathname === '/' && method === 'GET') return { kind: 'demo-session' };
+    return { kind: 'refuse', status: 401, code: 'session_expired', json: isApiPath(pathname) };
+  }
+  if (isApiPath(pathname) && hasDotSegment(pathname)) return { kind: 'refuse', status: 400, code: 'invalid_request', json: true };
+  return { kind: 'pass' };
+}
+
+export function decideGate(request: GateRequest, port: number, demo?: DemoSettings | null): GateDecision {
+  if (demo) return decideDemoGate(request, demo);
   const method = request.method.toUpperCase();
   const pathname = pathnameOf(request.url);
 

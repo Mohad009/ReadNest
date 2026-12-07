@@ -181,6 +181,10 @@ function handleRequest(parts: Parts, req: IncomingMessage, res: ServerResponse, 
       else sendRedirect(res, '/', { 'Set-Cookie': sessionCookie(session) });
       return;
     }
+    case 'demo-session':
+      // Demo mode is wired in T-0066; nothing asks the gate for it yet.
+      sendApiError(res, 404, 'not_found', head);
+      return;
     case 'control': {
       req.resume();
       const given = req.headers['x-readnest-control'];

@@ -20,7 +20,7 @@ Acceptance:
 - AC-007-6 (human): the owner deploys on Render behind Cloudflare with their books; the challenge appears, a book opens, books come from the content host, the `onrender.com` address is refused; then README.md gets the "Try the demo" link.
 
 Tasks:
-- [ ] T-0065 — Demo switch and gate rules (AC-007-2, AC-007-3)
+- [x] T-0065 — Demo switch and gate rules (AC-007-2, AC-007-3)
   New `web/src/lib/local/demo.ts` reads and checks the four variables in one place. `decideGate` (`web/src/lib/local/gate.ts`) takes the demo settings: configured hosts instead of `127.0.0.1:<port>` and `localhost:<port>`; edge-secret header compared in constant time; non-read methods 403 `demo_read_only` (add the code to `contracts.ts`); WebSocket upgrades refused unless the reader needs one (check); `/launch/` and `/__control/` refused; a new decision kind for "issue a demo session". Existing gate tests unchanged; new table `web/test/gate-demo.test.ts`.
 - [ ] T-0066 — Demo runtime: binding, sessions, no launch link (AC-007-2, AC-007-3)
   `web/server.ts` and `runtime.ts`: in demo mode bind `0.0.0.0` on `$PORT`, print no launch link, open no browser; sessions made for demo visitors expire soon and old ones are pruned (beside `auth.ts`). Normal mode keeps `127.0.0.1` and the launch link.
