@@ -10,12 +10,13 @@ export type RequestOptions = {
   host?: string;
   origin?: string;
   cookie?: string;
-  headers?: Record<string, string>;
+  /** An array sends the header once per value, as separate lines. */
+  headers?: Record<string, string | string[]>;
   body?: string;
 };
 
 export function send({ port, method = 'GET', path = '/', host = `127.0.0.1:${port}`, origin, cookie, headers = {}, body }: RequestOptions): Promise<Reply> {
-  const sent: Record<string, string | number> = { Host: host, ...headers };
+  const sent: Record<string, string | string[] | number> = { Host: host, ...headers };
   if (origin !== undefined) sent.Origin = origin;
   if (cookie !== undefined) sent.Cookie = cookie;
   if (body !== undefined) sent['Content-Length'] = Buffer.byteLength(body);

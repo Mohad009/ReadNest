@@ -71,6 +71,19 @@ test('demo runtime: edge secret and hosts are enforced; / gives a short Secure s
   });
 });
 
+test('T-0068: a repeated edge header is refused, whatever its values (an edge rule that adds instead of sets)', async () => {
+  await withDemo(async (runtime) => {
+    const port = runtime.port;
+    const secret = DEMO.edgeSecret;
+    for (const value of [[secret, secret], ['visitor-sent', secret], [secret, 'visitor-sent'], ['', secret], `visitor-sent, ${secret}`, `${secret},${secret}`]) {
+      const reply = await send({ port, host: DEMO.appHost, path: '/', headers: { [DEMO_EDGE_HEADER]: value } });
+      assert.equal(reply.status, 403, `edge header ${JSON.stringify(value).replaceAll(secret, '<secret>')}`);
+      assert.equal(reply.headers['set-cookie'], undefined, 'no session is made');
+    }
+    assert.equal((await send({ port, host: DEMO.appHost, path: '/', headers: { [DEMO_EDGE_HEADER]: [secret] } })).status, 303, 'the secret sent once still passes');
+  });
+});
+
 test('demo runtime: the content host serves only /r/ and carries the app as frame ancestor', async () => {
   await withDemo(async (runtime) => {
     const refused = await send({ port: runtime.port, host: DEMO.contentHost, path: '/', headers: EDGE });
