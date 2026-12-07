@@ -53,12 +53,13 @@ const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1
 function ipv6Hextets(text: string): number[] | null {
   const halves = text.split('::');
   if (halves.length > 2) return null;
-  const parse = (part: string): number[] | null => {
+  // An IPv4 tail is allowed only as the last piece of the whole address (T-0095).
+  const parse = (part: string, last: boolean): number[] | null => {
     if (part === '') return [];
     const out: number[] = [];
     const pieces = part.split(':');
     for (const [i, piece] of pieces.entries()) {
-      if (i === pieces.length - 1 && IPV4.test(piece)) {
+      if (last && i === pieces.length - 1 && IPV4.test(piece)) {
         const [a, b, c, d] = piece.split('.').map(Number) as [number, number, number, number];
         out.push((a << 8) | b, (c << 8) | d);
       } else if (/^[0-9a-f]{1,4}$/.test(piece)) out.push(parseInt(piece, 16));
@@ -66,8 +67,8 @@ function ipv6Hextets(text: string): number[] | null {
     }
     return out;
   };
-  const left = parse(halves[0]!);
-  const right = halves.length === 2 ? parse(halves[1]!) : [];
+  const left = parse(halves[0]!, halves.length === 1);
+  const right = halves.length === 2 ? parse(halves[1]!, true) : [];
   if (left === null || right === null) return null;
   const missing = 8 - left.length - right.length;
   if (halves.length === 2 ? missing < 1 : missing !== 0) return null;

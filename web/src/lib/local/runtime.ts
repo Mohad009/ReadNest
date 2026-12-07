@@ -198,7 +198,6 @@ function failed(res: ServerResponse, error: unknown): void {
 let warnedNoAddress = false;
 
 /** `expectContinue`: the client sent Expect: 100-continue, so it is told to send its body only when the gate lets the request through. */
-
 function handleRequest(parts: Parts, req: IncomingMessage, res: ServerResponse, expectContinue = false): void {
   const method = req.method ?? 'GET';
   const head = method === 'HEAD';

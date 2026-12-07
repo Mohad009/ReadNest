@@ -14,7 +14,7 @@ test('demo limit: an IPv4 address counts as itself, an IPv6 address by its /64; 
   assert.equal(demoClientAddress('2001:db8:0:1::9'), '2001:db8:0:1::/64', 'the next /64 is another visitor');
   assert.equal(demoClientAddress('::ffff:203.0.113.7'), '203.0.113.7', 'an IPv4-mapped address counts as its IPv4 address');
   assert.equal(demoClientAddress('64:ff9b::203.0.113.7'), '64:ff9b:0:0::/64');
-  for (const odd of [undefined, '', '   ', '203.0.113.7, 198.51.100.2', 'evil.example', '1.2.3.4\u0000', 'a'.repeat(46), '::1 x', '256.1.1.1', '1.2.3', '1::2::3', '1:2:3:4:5:6:7:8:9', '1:2:3:4:5:6:7', '12345::1', ':::', 'g::1']) {
+  for (const odd of [undefined, '', '   ', '203.0.113.7, 198.51.100.2', 'evil.example', '1.2.3.4\u0000', 'a'.repeat(46), '::1 x', '256.1.1.1', '1.2.3', '1::2::3', '1:2:3:4:5:6:7:8:9', '1:2:3:4:5:6:7', '12345::1', ':::', 'g::1', '1.2.3.4::1', '1.2.3.4:1::']) {
     assert.equal(demoClientAddress(odd), '', JSON.stringify(odd));
   }
 });
