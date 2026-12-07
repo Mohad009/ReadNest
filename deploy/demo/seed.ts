@@ -12,6 +12,7 @@ import path from 'node:path';
 
 const BOOK = /\.(epub|pdf|txt)$/i;
 const SETTLE_MS = 5 * 60 * 1000;
+const STOP_MS = 15_000;
 
 function fail(message: string): never {
   console.error(`seed: ${message}`);
@@ -65,6 +66,7 @@ async function waitFor<T>(check: () => T | null | Promise<T | null>, what: strin
 }
 
 let failure: string | null = null;
+let ready = 0;
 try {
   const launch = await waitFor(() => /Launch link \(works once\): (\S+)/.exec(output)?.[1] ?? null, 'Readnest to start', 60_000);
   const origin = new URL(launch).origin;
@@ -96,13 +98,22 @@ try {
     );
     if (settled.state !== 'ready') throw new SeedFailure(`${name} could not be prepared: ${settled.state} ${settled.error_code ?? ''}`);
     console.log(`seed: ${name} is ready`);
+    ready += 1;
   }
-  console.log(`seed: ${books.length} book(s) in ${path.resolve(dataDir)}`);
+  console.log(`seed: ${ready} book(s) in ${path.resolve(dataDir)}`);
 } catch (error) {
   failure = error instanceof SeedFailure ? error.message : `unexpected error: ${error instanceof Error ? error.message : String(error)}`;
 } finally {
   if (running) server.kill('SIGTERM');
+  // A Readnest that does not stop must not hold the image build until the host's timeout.
+  const kill = setTimeout(() => {
+    console.error(`seed: Readnest did not stop within ${STOP_MS / 1000} s; killed`);
+    server.kill('SIGKILL');
+    failure ??= 'Readnest did not stop';
+  }, STOP_MS);
+  kill.unref();
   const code = await exited;
+  clearTimeout(kill);
   if (code !== 0 && code !== null) console.error(`seed: Readnest stopped with code ${code}`);
 }
 if (failure !== null) fail(failure);

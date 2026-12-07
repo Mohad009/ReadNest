@@ -2,7 +2,7 @@
 
 This folder builds the public, read-only demo of Readnest: the same app people download, started with `READNEST_DEMO=1`, with
 a library made from the books you choose. Visitors can open and read those books; nothing they do changes anything. What demo
-mode opens and refuses is in [SECURITY.md](../../SECURITY.md), "Demo mode".
+mode opens and refuses is in [SECURITY.md](../../docs/SECURITY.md), "Demo mode".
 
 | File | What it is |
 | --- | --- |
