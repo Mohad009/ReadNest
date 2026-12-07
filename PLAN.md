@@ -6,6 +6,31 @@ Switched from agent-workflow v2.19.11 to wf-lite on 4 December 2026, part-way th
 
 ## Active Milestone
 
+### M-0007 — Try Readnest in the browser before downloading it
+Status: proposed on 7 December 2026 from the owner's idea (a public demo linked from GitHub, with some books, and Cloudflare to keep bots out); plan agreed by the owner on 7 December 2026 ("Make the plan"). Owner decisions: run the real app in a demo mode (not Supabase, not Vercel: both would replace or bypass `server.ts` and the local storage layer, so the demo would not be the app people download); visitors may only read; host on Render as a Docker web service with Cloudflare in front; the owner chooses the books and must have the right to publish each one. No push, pull request, merge or deploy without the owner's word.
+Outcome: A visitor clicks "Try the demo" on GitHub, passes Cloudflare's human check, and reads the owner's sample books in the real Readnest, without being able to change anything; the downloaded app behaves exactly as before.
+Measure: With demo mode off, every existing check passes unchanged; with it on, the demo tests pass and the deployed demo opens a book behind Cloudflare's challenge.
+
+Acceptance:
+- AC-007-1 (automated): with demo mode off (the default), the gate, the server and the UI behave exactly as in 1.0.0: the existing gate table, unit, browser and acceptance tests pass unchanged.
+- AC-007-2 (automated): demo mode starts only with `READNEST_DEMO=1` and valid `READNEST_DEMO_APP_HOST`, `READNEST_DEMO_CONTENT_HOST` and `READNEST_DEMO_EDGE_SECRET`; anything missing or malformed stops the start with a one-line reason.
+- AC-007-3 (automated): in demo mode the gate accepts only the two configured hosts (books only on the content host, DES-0002), refuses a request without the edge-secret header, refuses every non-read method with 403 `demo_read_only`, refuses `/launch/` and `/__control/`, and gives a visitor with no session a short-lived session on `/`; expired sessions are pruned.
+- AC-007-4 (automated): in demo mode the UI hides every write action (import, delete, edit details, collection changes, highlight, note, bookmark, backup, restore, note export), shows the demo banner with a link to the GitHub repository, and a refused reading-position save shows no error; a book opens and reads in Chrome.
+- AC-007-5 (inspection): `deploy/demo/` builds an image whose library is seeded from a books folder at build time, and its README gives the Render and Cloudflare steps click by click; no secret or personal data is in the repository.
+- AC-007-6 (human): the owner deploys on Render behind Cloudflare with their books; the challenge appears, a book opens, books come from the content host, the `onrender.com` address is refused; then README.md gets the "Try the demo" link.
+
+Tasks:
+- [ ] T-0065 — Demo switch and gate rules (AC-007-2, AC-007-3)
+  New `web/src/lib/local/demo.ts` reads and checks the four variables in one place. `decideGate` (`web/src/lib/local/gate.ts`) takes the demo settings: configured hosts instead of `127.0.0.1:<port>` and `localhost:<port>`; edge-secret header compared in constant time; non-read methods 403 `demo_read_only` (add the code to `contracts.ts`); WebSocket upgrades refused unless the reader needs one (check); `/launch/` and `/__control/` refused; a new decision kind for "issue a demo session". Existing gate tests unchanged; new table `web/test/gate-demo.test.ts`.
+- [ ] T-0066 — Demo runtime: binding, sessions, no launch link (AC-007-2, AC-007-3)
+  `web/server.ts` and `runtime.ts`: in demo mode bind `0.0.0.0` on `$PORT`, print no launch link, open no browser; sessions made for demo visitors expire soon and old ones are pruned (beside `auth.ts`). Normal mode keeps `127.0.0.1` and the launch link.
+- [ ] T-0067 — Read-only interface and banner (AC-007-4)
+  The client learns demo mode from a read-only runtime answer; write actions are hidden in the library, details, reader and backup screens; slim banner "Demo: read-only. Download Readnest to use your own books." linking to https://github.com/Mohad009/ReadNest; a refused reading-position save stays quiet. Browser test in demo mode with fake hosts: a book opens, no write control shows, a forced POST gets 403 `demo_read_only`, `/launch/` and a request without the edge header are refused.
+- [ ] T-0068 — Demo image for Render (AC-007-5)
+  `deploy/demo/`: `Dockerfile` (Node 24, builds `web`, runs `npm start --no-open`), a seed script that imports a books folder into a fresh data folder at build time (the test fixture corpus until the owner gives the books), `render.yaml`, and a README with click-by-click steps: Render web service from GitHub (free plan sleeps; Starter is always on), two custom domains as proxied Cloudflare CNAMEs, a Transform Rule adding the edge header, a WAF Managed Challenge on the app host, Bot Fight Mode, a rate-limiting rule. The edge secret lives only in Render's environment settings.
+- [ ] T-0069 — Docs for the demo (AC-007-5)
+  SECURITY.md gets a "Demo mode" section (what it opens, what stays refused, why the edge header); a DES note for the hosted demo. README.md's "Try the demo" link waits for AC-007-6 (no address yet).
+
 ## Upcoming Milestones
 
 ## Completed Milestones
@@ -247,6 +272,8 @@ Tasks:
 ## Decisions
 
 ### Open
+
+- M-0007, for the owner at deploy time: the domain (on Cloudflare) and the two host names, the Render plan (free, which sleeps, or Starter, always on), and the books to show.
 
 ### Resolved
 
