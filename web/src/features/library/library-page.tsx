@@ -437,7 +437,8 @@ export function LibraryPage() {
               </div>
             ) : null}
           </div>
-          <p className="mt-1 text-base text-text-muted">Saved on this PC. No account, no ads, no fuss.</p>
+          {/* Not true of the hosted demo, whose banner says what it is (owner, 7 December 2026: "4 fix"). */}
+          {demo ? null : <p className="mt-1 text-base text-text-muted">Saved on this PC. No account, no ads, no fuss.</p>}
           {justDeleted === null ? null : (
             <p role="status" dir="auto" className="mt-2 break-words text-base font-medium">
               {deletedStatus(justDeleted)}

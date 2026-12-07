@@ -104,7 +104,8 @@ same in terms of what it opens and refuses; `deploy/demo/README.md` gives the de
   rate limit of 10 opens per 10 seconds per address (paths with `/api/books/` and `/open`).
 - The root layout reads a request header for the demo flag, so pages render per request in normal mode too (at 1.0.0 `/`,
   `/_not-found` and `/backup` were prerendered). The output is the same; it is the accepted cost of a flag the client never
-  asks for (T-0079).
+  asks for (T-0079). The owner accepted AC-007-1 with this and the AC-005-8 harness wait (T-0096) on 7 December 2026 ("1 accept",
+  relayed by HQ; PLAN.md, M-0007).
 - The per-address limit raises the cost of a session flood but does not end it: 100 keys a minute fill the 2000 sessions, and
   one IPv6 /56 or /48 holds hundreds of /64s. A second, looser count per /48 would narrow this; the owner's call.
 - The narrower Free-plan rate limit was accepted by the owner on 7 December 2026 (relayed by HQ; PLAN.md, M-0007).

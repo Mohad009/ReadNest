@@ -89,6 +89,8 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
     await page.goto(`${origin}/`);
     await page.getByRole('list', { name: 'Books' }).waitFor({ state: 'visible', timeout: 20_000 });
     for (const name of ['Add books', 'New collection', 'Backup and restore']) seen[`library: ${name}`] = await isShown(page, name);
+    // Wording that is not true of the demo (owner, 7 December 2026: "4 fix"): shown in the downloaded app, not in the demo.
+    seen['library: "Saved on this PC" line'] = await isShown(page, 'Saved on this PC. No account, no ads, no fuss.');
     await page.locator('button[aria-label^="More actions for "]').first().click();
     await page.getByRole('menu').first().waitFor({ state: 'visible', timeout: 5000 });
     const menuText = await page.evaluate(() => document.querySelector<HTMLElement>('[role="menu"]')!.innerText);
@@ -107,6 +109,10 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
     await page.goto(`${origin}/books/${ids.txt}`);
     await page.locator('article p').first().waitFor({ state: 'visible', timeout: 20_000 });
     seen['reader: Bookmark this place'] = await isShown(page, 'Bookmark this place');
+    await page.getByRole('button', { name: 'Notes' }).first().click();
+    await page.getByText(/^No highlights yet\./).first().waitFor({ state: 'visible', timeout: 10_000 });
+    seen['notes: "Select text to highlight it."'] = await isShown(page, 'No highlights yet. Select text to highlight it.');
+    await page.getByRole('button', { name: 'Notes' }).first().click();
     await selectSomeText(page);
     seen['reader: highlight bar'] = await page.getByRole('toolbar', { name: 'Highlight selection' }).first().waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false);
     return seen;

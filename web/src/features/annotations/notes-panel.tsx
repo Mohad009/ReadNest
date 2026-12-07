@@ -11,6 +11,7 @@ import { foldQuery, includesQuery } from '../search/match.ts';
 import { colorOf, noteOf, type AnnotationItem } from './annotation-controller.ts';
 import { HighlightActions, Swatch, quoteOf, shownQuote } from './highlight-ui.tsx';
 import type { Annotations } from './use-annotations.ts';
+import { useDemo } from '../demo/demo-mode.tsx';
 
 export const PDF_NOTES_NOTICE = 'Highlights and notes are not available for PDF books yet.';
 
@@ -104,6 +105,7 @@ export function NotesPanelBody({
   onGoTo: (item: AnnotationItem) => void;
   onEditNote: (item: AnnotationItem) => void;
 }) {
+  const demo = useDemo();
   const { state, reload, controller } = annotations;
   const [query, setQuery] = useState('');
 
@@ -158,7 +160,8 @@ export function NotesPanelBody({
         </div>
       )}
       {state.items.length === 0 ? (
-        <p className="text-base text-text-muted">No highlights yet. Select text to highlight it.</p>
+        // The demo cannot highlight, so it does not ask (owner, 7 December 2026: "4 fix").
+        <p className="text-base text-text-muted">{demo ? 'No highlights yet.' : 'No highlights yet. Select text to highlight it.'}</p>
       ) : (
         <>
           <input
