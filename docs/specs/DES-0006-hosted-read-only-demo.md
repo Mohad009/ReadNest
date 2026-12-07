@@ -20,7 +20,8 @@ same in terms of what it opens and refuses; `deploy/demo/README.md` gives the de
    grant, and the reader frame loads from `https://<content host>/r/<grant>/`, as on a PC (DES-0002), with the app origin as
    the frame's parent.
 3. Nothing offers to import, delete, edit, organise, highlight, note, bookmark, back up, restore or export. A write sent anyway
-   is refused with 403 `demo_read_only`. The reader saves no position and closes no grant.
+   is refused with 403 `demo_read_only`. The reader saves no position and closes no grant. Appearance, EPUB direction and the
+   library's view and sort are still sent as `PUT /api/preferences` and refused silently (milestone review at e269d49, nit 3).
 4. After 30 minutes without a request the session ends; the next page gets a new one, and an API call says "Your demo session
    has ended. Reload the page to keep reading."
 
@@ -75,7 +76,9 @@ same in terms of what it opens and refuses; `deploy/demo/README.md` gives the de
   frame URL.
 - Option not taken for EPUB and PDF (T-0076): keeping every write refused, which would have left only TXT readable.
 - Cloudflare's Free plan allows one rate-limiting rule, on the path only; the rule covers opening books, and floods of new
-  sessions are held by the challenge and the 2000-session cap. A paid plan can also limit requests without the cookie.
+  sessions are slowed by the challenge and bounded by the 2000-session cap, though a client that passed the challenge once can
+  still push other visitors' sessions out (owner accepted, 7 December 2026). A paid plan can also limit requests without the
+  cookie.
 
 ## Verification and acceptance evidence
 
@@ -84,8 +87,8 @@ same in terms of what it opens and refuses; `deploy/demo/README.md` gives the de
 - Runtime tests (`web/test/runtime-demo.test.ts`, `auth.test.ts`, `content-host.test.ts`): the switch, binding, cookie,
   sliding sessions and caps, grant caps, no "opened" mark, a repeated edge header refused (AC-007-2, AC-007-3).
 - Browser test (`web/test/demo-browser.test.ts`, Chrome, against a production build): the normal app shows every write control
-  and the demo none; TXT, EPUB and PDF open in the demo; a forced write is refused; the reader sends no write but the open
-  route; the banner text (AC-007-4).
+  and the demo none; TXT, EPUB and PDF open in the demo; a forced write is refused; the reader sends no position save
+  and no grant close; the banner text (AC-007-4).
 - AC-007-1: the existing tests pass unchanged with demo mode off. AC-007-5 is inspected; AC-007-6 is the owner's deployment.
 
 ## Risks, delegated assumptions and unresolved decisions
