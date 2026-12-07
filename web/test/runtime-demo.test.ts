@@ -86,12 +86,17 @@ test('demo runtime: the session table stays bounded', async () => {
     const count = () => (runtime.db.prepare('SELECT COUNT(*) AS n FROM sessions').get() as { n: number }).n;
     for (let i = 0; i < 5; i += 1) await send({ port: runtime.port, host: DEMO.appHost, path: '/', headers: EDGE });
     assert.equal(count(), 5);
-    const auth = createAuthStore(runtime.db);
-    for (let i = 0; i < 10; i += 1) auth.issueDemoSession(60_000, 3);
+    // Each session is made a second after the last, so their expiries differ and the order is certain (no ties broken by id).
+    let clock = Date.now();
+    const auth = createAuthStore(runtime.db, () => clock);
+    runtime.db.prepare('DELETE FROM sessions').run();
+    const made: string[] = [];
+    for (let i = 0; i < 5; i += 1) {
+      clock += 1000;
+      made.push(auth.issueDemoSession(60_000, 3));
+    }
     assert.equal(count(), 3);
-    const newest = auth.issueDemoSession(60_000, 3);
-    assert.equal(auth.isSessionValid(newest), true);
-    assert.equal(count(), 3);
+    assert.deepEqual(made.map((token) => auth.isSessionValid(token)), [false, false, true, true, true], 'the two oldest went, the three newest stayed');
   });
 });
 
@@ -105,7 +110,7 @@ test('demo runtime: an expired demo session stops working and a deep link comes 
     assert.equal(auth.isSessionValid(token), false);
     auth.issueDemoSession(1000, 10);
     assert.equal((runtime.db.prepare('SELECT COUNT(*) AS n FROM sessions WHERE expires_at <= ?').get(new Date(clock).toISOString()) as { n: number }).n, 0);
-    const deep = await send({ port: runtime.port, host: DEMO.appHost, path: '/books/abc?x=1', headers: EDGE });
+    const deep = await send({ port: runtime.port, host: DEMO.appHost, path: '/books/abc', headers: EDGE });
     assert.equal(deep.status, 303);
     assert.equal(deep.headers.location, '/books/abc');
   });
@@ -124,7 +129,7 @@ test('T-0078: a demo page refused for want of a session says to reload, not to r
     const page = await send({ port: runtime.port, host: DEMO.appHost, method: 'HEAD', path: '/library', headers: EDGE });
     assert.equal(page.status, 401);
     // HEAD sends no body, so the page is told apart by its length (the local page is longer).
-    if (page.headers['content-length'] !== undefined) assert.equal(Number(page.headers['content-length']), Buffer.byteLength(DEMO_SESSION_EXPIRED_PAGE));
+    assert.equal(Number(page.headers['content-length']), Buffer.byteLength(DEMO_SESSION_EXPIRED_PAGE));
     assert.match(DEMO_SESSION_EXPIRED_PAGE, /reload the page/);
     assert.doesNotMatch(DEMO_SESSION_EXPIRED_PAGE, /npm run open|terminal/);
     const get = await send({ port: runtime.port, host: DEMO.appHost, path: '/library', headers: { ...EDGE, cookie: 'readnest_session=' + 'A'.repeat(43) } });

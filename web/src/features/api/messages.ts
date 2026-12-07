@@ -12,8 +12,8 @@ export const SESSION_EXPIRED_MESSAGE =
 export const DEMO_SESSION_EXPIRED_MESSAGE = 'Your demo session has ended. Reload the page to keep reading.';
 
 /**
- * The session-expired words for this page: the demo's when the page is the hosted demo (`data-demo` on <html>, set by
- * DemoProvider), the local app's otherwise, and always the local app's outside a browser.
+ * The session-expired words for this page: the demo's when the page is the hosted demo (`data-demo` on <html>, set by the
+ * root layout from the runtime, T-0079), the local app's otherwise, and always the local app's outside a browser.
  */
 export function sessionExpiredMessage(): string {
   return typeof document !== 'undefined' && document.documentElement.dataset.demo === '1' ? DEMO_SESSION_EXPIRED_MESSAGE : SESSION_EXPIRED_MESSAGE;

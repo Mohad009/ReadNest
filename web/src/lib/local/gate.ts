@@ -126,6 +126,16 @@ function demoLocation(pathname: string): string {
   return pathname.startsWith('//') || /[\\\u0000-\u001f]/.test(pathname) ? '/' : pathname;
 }
 
+/** The first segment of a path, percent-decoded where it can be and in lower case. */
+function firstSegment(pathname: string): string {
+  const segment = pathname.split('/')[1] ?? '';
+  try {
+    return decodeURIComponent(segment).toLowerCase();
+  } catch {
+    return segment.toLowerCase();
+  }
+}
+
 /** `POST /api/books/<uuid>/open`, the demo's only allowed change (T-0076). The UUID is checked again by the route. */
 const DEMO_OPEN_PATH = /^\/api\/books\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/open$/i;
 
@@ -157,9 +167,9 @@ function decideDemoGate(request: GateRequest, demo: DemoSettings): GateDecision 
 
   if (pathname === null) return { kind: 'refuse', status: 400, code: 'invalid_request', json: true };
   if (reachesContentRoute(pathname)) return { kind: 'refuse', status: 404, code: 'not_found', json: true };
-  if (pathname.startsWith(LAUNCH_PREFIX) || pathname === '/launch' || pathname.startsWith('/__control')) {
-    return { kind: 'refuse', status: 404, code: 'not_found', json: true };
-  }
+  // Every spelling, encoded or in capitals, so nothing that looks like these routes reaches Next.js in the demo (T-0080).
+  const first = firstSegment(pathname);
+  if (first === 'launch' || first.startsWith('__control')) return { kind: 'refuse', status: 404, code: 'not_found', json: true };
   if (!request.hasSession()) {
     if (method === 'GET' && !isApiPath(pathname)) return { kind: 'demo-session', location: demoLocation(pathname) };
     return { kind: 'refuse', status: 401, code: 'session_expired', json: isApiPath(pathname) };

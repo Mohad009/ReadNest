@@ -22,6 +22,7 @@ type Page = {
   locator: (selector: string) => Locator;
   evaluate: <T, A>(body: (arg: A) => T | Promise<T>, arg?: A) => Promise<T>;
   url: () => string;
+  mouse: { move: (x: number, y: number, o?: Record<string, unknown>) => Promise<void>; down: () => Promise<void>; up: () => Promise<void> };
   frames: () => { url: () => string; evaluate: <T>(body: () => T) => Promise<T> }[];
   on: (event: string, handler: (arg: any) => void) => void; // eslint-disable-line @typescript-eslint/no-explicit-any
 };
@@ -45,44 +46,113 @@ function get(port: number, host: string, path: string, headers: Record<string, s
   });
 }
 
-test('T-0067: the demo opens a book, hides every write control, and refuses a forced write', { skip: skipWithoutBuild, timeout: 180_000 }, async () => {
+test('T-0067: the demo opens a book, hides every write control, and refuses a forced write', { skip: skipWithoutBuild, timeout: 240_000 }, async () => {
   const runtime = (await import(new URL('runtime.mjs', HELPERS).href)) as { startRuntime: (o?: Record<string, unknown>) => Promise<{ dataDir: string; origin: string; launchToken: string; port: number; stop: (o?: Record<string, unknown>) => Promise<void> }>; removeDir: (dir: string) => void };
   const books = (await import(new URL('books.mjs', HELPERS).href)) as { fixture: (r: string) => Buffer; importReady: (rt: unknown, cookie: string, name: string, bytes: Buffer) => Promise<{ book_id: string }> };
-  const { chromium } = createRequire(import.meta.url)('playwright-core') as { chromium: { launch: (o: Record<string, unknown>) => Promise<{ newContext: (o: Record<string, unknown>) => Promise<{ newPage: () => Promise<Page> }>; close: () => Promise<void> }> } };
-
-  // Seed: an ordinary run imports one book into a data folder, then stops and keeps it.
-  const seed = await runtime.startRuntime();
-  const dataDir = seed.dataDir;
-  let epubId = '';
-  let pdfId = '';
-  try {
-    const signIn = await fetch(`${seed.origin}/launch/${seed.launchToken}`, { redirect: 'manual' });
-    const cookie = signIn.headers.get('set-cookie')!.split(';')[0]!;
-    await books.importReady(seed, cookie, 'the-quiet-tide.txt', books.fixture('txt/the-quiet-tide.txt'));
-    epubId = (await books.importReady(seed, cookie, 'the-lantern-walk.epub', books.fixture('epub/the-lantern-walk.epub'))).book_id;
-    pdfId = (await books.importReady(seed, cookie, 'the-river-notebook.pdf', books.fixture('pdf/the-river-notebook.pdf'))).book_id;
-    // The downloaded app's pages are never marked as the demo, whatever a client sends (T-0079).
-    const local = await (await fetch(`${seed.origin}/`, { headers: { cookie, 'x-readnest-demo-page': '1' } })).text();
-    assert.doesNotMatch(local, /<html[^>]*data-demo/, 'the local app page is not marked');
-    assert.doesNotMatch(local, /data-testid="demo-banner"/, 'the local app page has no banner');
-  } finally {
-    await seed.stop({ keepData: true });
-  }
+  const organise = (await import(new URL('organise.mjs', HELPERS).href)) as { createdCollection: (rt: unknown, cookie: string, name: string) => Promise<{ id: string }>; changedMembership: (rt: unknown, cookie: string, c: string, b: string, m: boolean, what: string) => Promise<unknown> };
+  type Context = { newPage: () => Promise<Page>; addCookies: (c: Record<string, string>[]) => Promise<void> };
+  const { chromium } = createRequire(import.meta.url)('playwright-core') as { chromium: { launch: (o: Record<string, unknown>) => Promise<{ newContext: (o?: Record<string, unknown>) => Promise<Context>; close: () => Promise<void> }> } };
 
   const port = await freePort();
   const appHost = `demo.example.test:${port}`;
   const contentHost = `books.example.test:${port}`;
-  const child = spawn(process.execPath, ['web/server.ts'], {
-    cwd: new URL('../../', import.meta.url),
-    env: { ...process.env, READNEST_DEMO: '1', READNEST_DEMO_APP_HOST: appHost, READNEST_DEMO_CONTENT_HOST: contentHost, READNEST_DEMO_EDGE_SECRET: SECRET, READNEST_DEMO_SCHEME: 'http', PORT: String(port), READNEST_DATA_DIR: dataDir },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  const lines: string[] = [];
-  child.stdout.on('data', (chunk: Buffer) => lines.push(chunk.toString()));
-  child.stderr.on('data', (chunk: Buffer) => lines.push(chunk.toString()));
-  const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
-  let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+  // The real demo is https; Chrome gives plain http on a fake host no crypto.randomUUID unless told it is secure.
+  const browser = await chromium.launch({ channel: 'chrome', headless: true,
+    args: [`--host-resolver-rules=MAP demo.example.test 127.0.0.1, MAP books.example.test 127.0.0.1`, `--unsafely-treat-insecure-origin-as-secure=http://${appHost},http://${contentHost}`] });
+
+  const isShown = async (page: Page, text: string): Promise<boolean> => page.getByText(text, { exact: true }).first().isVisible().catch(() => false);
+  const headingShown = async (page: Page, name: string): Promise<boolean> => page.getByRole('heading', { name, exact: true }).first().isVisible().catch(() => false);
+  /** Selects the start of the TXT book's first paragraph with the mouse, as a reader would. */
+  async function selectSomeText(page: Page): Promise<void> {
+    const box = await page.evaluate(() => {
+      const paragraph = document.querySelector('article p');
+      const node = paragraph?.firstChild;
+      if (!node || !node.textContent) return null;
+      const range = document.createRange();
+      range.setStart(node, 0);
+      range.setEnd(node, Math.min(24, node.textContent.length));
+      const rect = range.getBoundingClientRect();
+      return { x: rect.left, y: rect.top + rect.height / 2, right: rect.right };
+    });
+    assert.ok(box, 'the reader has a paragraph to select');
+    await page.mouse.move(box.x + 1, box.y);
+    await page.mouse.down();
+    await page.mouse.move(box.right - 1, box.y, { steps: 5 });
+    await page.mouse.up();
+  }
+  /**
+   * Every write control the read-only demo must not show, screen by screen. The same function runs in the downloaded app first,
+   * where each must show: so a control renamed or gone cannot make the demo's check pass on missing text (T-0080).
+   */
+  async function writeControls(page: Page, origin: string, ids: { txt: string; collection: string }): Promise<Record<string, boolean>> {
+    const seen: Record<string, boolean> = {};
+    await page.goto(`${origin}/`);
+    await page.getByRole('list', { name: 'Books' }).waitFor({ state: 'visible', timeout: 20_000 });
+    for (const name of ['Add books', 'New collection', 'Backup and restore']) seen[`library: ${name}`] = await isShown(page, name);
+    await page.locator('button[aria-label^="More actions for "]').first().click();
+    await page.getByRole('menu').first().waitFor({ state: 'visible', timeout: 5000 });
+    const menuText = await page.evaluate(() => document.querySelector<HTMLElement>('[role="menu"]')!.innerText);
+    for (const word of ['Favorite', 'Reading', 'Finished', 'Export notes']) seen[`book menu: ${word}`] = menuText.includes(word);
+    await page.goto(`${origin}/books/${ids.txt}/details`);
+    await page.getByRole('link', { name: /Read this book|Continue reading/ }).first().waitFor({ state: 'visible', timeout: 20_000 });
+    seen['details: Edit details'] = await isShown(page, 'Edit details');
+    seen['details: Organise'] = await headingShown(page, 'Organise');
+    seen['details: Delete this book'] = await headingShown(page, 'Delete this book');
+    await page.goto(`${origin}/backup`);
+    await page.getByRole('heading', { name: 'Backup and restore' }).first().waitFor({ state: 'visible', timeout: 20_000 });
+    seen['backup: Make a backup'] = await isShown(page, 'Make a backup');
+    await page.goto(`${origin}/?view=collection&id=${ids.collection}`);
+    await page.getByRole('list', { name: 'Books' }).waitFor({ state: 'visible', timeout: 20_000 });
+    for (const name of ['Rename collection', 'Delete collection']) seen[`collection: ${name}`] = await isShown(page, name);
+    await page.goto(`${origin}/books/${ids.txt}`);
+    await page.locator('article p').first().waitFor({ state: 'visible', timeout: 20_000 });
+    seen['reader: Bookmark this place'] = await isShown(page, 'Bookmark this place');
+    await selectSomeText(page);
+    seen['reader: highlight bar'] = await page.getByRole('toolbar', { name: 'Highlight selection' }).first().waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false);
+    return seen;
+  }
+
+  // Seed: an ordinary run imports three books and makes a collection, then stops and keeps its data folder for the demo.
+  const seed = await runtime.startRuntime();
+  const dataDir = seed.dataDir;
+  const ids = { txt: '', collection: '' };
+  let epubId = '';
+  let pdfId = '';
+  let child: ReturnType<typeof spawn> | undefined;
+  let exited: Promise<void> = Promise.resolve();
   try {
+    try {
+      const signIn = await fetch(`${seed.origin}/launch/${seed.launchToken}`, { redirect: 'manual' });
+      const cookie = signIn.headers.get('set-cookie')!.split(';')[0]!;
+      ids.txt = (await books.importReady(seed, cookie, 'the-quiet-tide.txt', books.fixture('txt/the-quiet-tide.txt'))).book_id;
+      epubId = (await books.importReady(seed, cookie, 'the-lantern-walk.epub', books.fixture('epub/the-lantern-walk.epub'))).book_id;
+      pdfId = (await books.importReady(seed, cookie, 'the-river-notebook.pdf', books.fixture('pdf/the-river-notebook.pdf'))).book_id;
+      ids.collection = (await organise.createdCollection(seed, cookie, 'Harbour books')).id;
+      await organise.changedMembership(seed, cookie, ids.collection, ids.txt, true, 'the TXT book joins the collection');
+      // The downloaded app's pages are never marked as the demo, whatever a client sends (T-0079).
+      const local = await (await fetch(`${seed.origin}/`, { headers: { cookie, 'x-readnest-demo-page': '1' } })).text();
+      assert.doesNotMatch(local, /<html[^>]*data-demo/, 'the local app page is not marked');
+      assert.doesNotMatch(local, /data-testid="demo-banner"/, 'the local app page has no banner');
+      // The positive control: in the downloaded app every one of these write controls shows.
+      const localContext = await browser.newContext();
+      const [name, value] = cookie.split('=') as [string, string];
+      await localContext.addCookies([{ name, value, url: seed.origin }]);
+      const shown = await writeControls(await localContext.newPage(), seed.origin, ids);
+      assert.deepEqual(Object.entries(shown).filter(([, visible]) => !visible).map(([what]) => what), [], 'the downloaded app shows every write control the demo hides');
+    } finally {
+      await seed.stop({ keepData: true });
+    }
+
+    child = spawn(process.execPath, ['web/server.ts'], {
+      cwd: new URL('../../', import.meta.url),
+      env: { ...process.env, READNEST_DEMO: '1', READNEST_DEMO_APP_HOST: appHost, READNEST_DEMO_CONTENT_HOST: contentHost, READNEST_DEMO_EDGE_SECRET: SECRET, READNEST_DEMO_SCHEME: 'http', PORT: String(port), READNEST_DATA_DIR: dataDir },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const lines: string[] = [];
+    child.stdout!.on('data', (chunk: Buffer) => lines.push(chunk.toString()));
+    child.stderr!.on('data', (chunk: Buffer) => lines.push(chunk.toString()));
+    const running = child;
+    exited = new Promise<void>((resolve) => running.once('exit', () => resolve()));
     for (let i = 0; i < 300 && !lines.join('').includes('is listening on port'); i += 1) await new Promise((r) => setTimeout(r, 100));
     const output = lines.join('');
     assert.match(output, /Readnest demo \(read-only\) is listening on port/, output);
@@ -92,18 +162,39 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
     assert.equal(await get(port, appHost, '/', {}), 403);
     assert.equal(await get(port, appHost, '/', { 'x-readnest-edge': SECRET }), 303);
 
-    browser = await chromium.launch({ channel: 'chrome', headless: true, // The real demo is https; Chrome gives plain http on a fake host no crypto.randomUUID unless told it is secure.
-      args: [`--host-resolver-rules=MAP demo.example.test 127.0.0.1, MAP books.example.test 127.0.0.1`, `--unsafely-treat-insecure-origin-as-secure=http://${appHost},http://${contentHost}`] });
     const context = await browser.newContext({ extraHTTPHeaders: { 'x-readnest-edge': SECRET } });
     const page = await context.newPage();
     const problems: string[] = [];
-    page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
+    let failedLoads = 0;
+    const failedUrls: string[] = [];
+    page.on('console', (m) => {
+      if (m.type() !== 'error') return;
+      // Chrome logs every refused request as a console error without its address; they are matched with `allowed` below.
+      if (/^Failed to load resource: the server responded with a status of 40[34]/.test(m.text())) {
+        failedLoads += 1;
+        failedUrls.push((m as { location?: () => { url?: string } }).location?.().url ?? '?');
+      }
+      else problems.push(`console: ${m.text()}`);
+    });
     page.on('pageerror', (e) => problems.push(`pageerror: ${String(e)}`));
     const demoAsks: string[] = [];
     page.on('request', (r) => r.url().includes('/api/demo') && demoAsks.push(r.url()));
     const refusedSaves: string[] = [];
+    // The refusals the demo means: position saves, the reader closing its grant (stopped early by T-0081), the forced write and /launch/.
+    const allowed: string[] = [];
+    const expectedRefusals = [/^403 PUT .*\/api\/books\/[^/]+\/progress$/, /^403 DELETE .*\/api\/grants\/[^/]+$/, /^403 POST .*\/api\/collections$/, /^404 GET .*\/launch\/A+$/];
+    // A write is counted when it is sent: a keepalive one (the grant closed as the reader leaves) answers after the page moved on.
+    const sentWrites: string[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'GET' || r.method() === 'HEAD' || !new URL(r.url()).pathname.startsWith('/api/')) return;
+      const line = `403 ${r.method()} ${r.url()}`;
+      if (expectedRefusals.some((pattern) => pattern.test(line))) allowed.push(line);
+      else if (!/^POST .*\/api\/books\/[^/]+\/open$/.test(`${r.method()} ${r.url()}`)) sentWrites.push(`${r.method()} ${r.url()}`);
+    });
     page.on('response', (r) => {
-      if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`);
+      const line = `${r.status()} ${r.request().method()} ${r.url()}`;
+      if (r.status() === 404 && expectedRefusals.some((pattern) => pattern.test(line))) allowed.push(line);
+      else if (r.status() >= 400 && !(r.status() === 403 && expectedRefusals.some((pattern) => pattern.test(line)))) problems.push(line);
       if (r.status() === 403 && r.request().method() !== 'GET' && r.url().includes('/progress')) refusedSaves.push(`${r.request().method()} ${r.url()}`);
     });
     await page.goto(`http://${appHost}/`);
@@ -115,18 +206,16 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
     // The banner, with its link, and the book.
     await page.locator('[data-testid="demo-banner"]').waitFor({ state: 'visible', timeout: 20_000 });
     assert.equal(await page.locator('[data-testid="demo-banner"] a').first().getAttribute('href'), 'https://github.com/Mohad009/ReadNest');
-    await page.getByRole('list', { name: 'Books' }).waitFor({ state: 'visible', timeout: 20_000 });
 
-    // No write control is visible in the library.
-    for (const name of ['Add books', 'New collection', 'Backup and restore']) {
-      assert.equal(await page.getByText(name, { exact: true }).first().isVisible().catch(() => false), false, `${name} is hidden`);
-    }
+    // No write control shows on any screen: the library, the book menu, details, backup, a collection, the reader.
+    const demoShown = await writeControls(page, `http://${appHost}`, ids);
+    assert.deepEqual(Object.entries(demoShown).filter(([, visible]) => visible).map(([what]) => what), [], 'the demo shows no write control');
+
+    // Arrow keys move through the items that are drawn and never stop on a hidden one (T-0074).
+    await page.goto(`http://${appHost}/`);
+    await page.getByRole('list', { name: 'Books' }).waitFor({ state: 'visible', timeout: 20_000 });
     await page.locator('button[aria-label^="More actions for "]').first().click();
     await page.getByRole('menu').first().waitFor({ state: 'visible', timeout: 5000 });
-    const menuText = await page.evaluate(() => document.querySelector<HTMLElement>('[role="menu"]')!.innerText);
-    for (const word of ['Favorite', 'Reading', 'Finished', 'Export notes']) assert.ok(!menuText.includes(word), `menu has no "${word}": ${menuText}`);
-    assert.ok(menuText.includes('Details'));
-    // Arrow keys move through the items that are drawn and never stop on a hidden one (T-0074).
     const walked = await page.evaluate(async () => {
       const seen: string[] = [];
       const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
@@ -155,7 +244,6 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
     await page.locator('article').first().waitFor({ state: 'visible', timeout: 20_000 }).catch(async (error: unknown) => {
       throw new Error(`the reader did not show at ${page.url()}: ${await page.evaluate(() => document.body.innerText.slice(0, 400))}\n${problems.join('\n')}\n${String(error)}`);
     });
-    assert.equal(await page.getByText('Bookmark this place', { exact: true }).first().isVisible().catch(() => false), false, 'no bookmark control in the reader');
     // The reader's own position save is refused by the gate, and the page says nothing about it.
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     for (let i = 0; i < 100 && !refusedSaves.some((entry) => entry.startsWith('PUT ')); i += 1) await new Promise((r) => setTimeout(r, 100));
@@ -164,8 +252,8 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
     assert.equal(await page.getByText(/Not saved/i).first().isVisible().catch(() => false), false, 'no save error shown');
 
     // An EPUB and a PDF open through the content host: the open route is let through (T-0076), and the app and its frame accept
-    // each other's messages on the demo's two origins (T-0070). Book text in a frame on the content host means the frame was
-    // told to open the book; the PDF's "of N" pages means the app heard back from it.
+    // each other's messages on the demo's two origins (T-0070). The book's own words in a frame on the content host mean the
+    // frame was told to open the book; the PDF's "of N" pages means the app heard back from it.
     const frameText = async (): Promise<string> => {
       let text = '';
       for (const frame of page.frames()) {
@@ -174,27 +262,32 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
       }
       return text;
     };
-    problems.length = 0; // the forced write and the /launch/ visit above were meant to fail
     await page.goto(`http://${appHost}/books/${epubId}`);
     let epubText = '';
-    for (let i = 0; i < 200 && epubText.trim().length < 40; i += 1) {
+    for (let i = 0; i < 200 && !epubText.includes('Mira counted the steps'); i += 1) {
       await new Promise((r) => setTimeout(r, 100));
       epubText = await frameText();
     }
-    assert.ok(epubText.trim().length >= 40, `the EPUB shows in its frame: ${JSON.stringify(epubText.slice(0, 200))}\n${problems.join('\n')}`);
+    assert.ok(epubText.includes('Mira counted the steps'), `the EPUB shows in its frame: ${JSON.stringify(epubText.slice(0, 200))}\n${problems.join('\n')}`);
     assert.ok(page.frames().some((frame) => frame.url().startsWith(`http://${contentHost}/r/`)), 'the frame is on the content host');
 
     await page.goto(`http://${appHost}/books/${pdfId}`);
     await page.getByText(/^of \d+$/).first().waitFor({ state: 'visible', timeout: 30_000 }).catch(async (error: unknown) => {
       throw new Error(`the PDF did not report its pages: ${await page.evaluate(() => document.body.innerText.slice(0, 400))}\n${problems.join('\n')}\n${String(error)}`);
     });
-    // Reading writes nothing (T-0076 lets only the open route through), and nothing else failed on the way.
-    const unexpected = problems.filter((line) => !/^403 .*\/progress/.test(line) && !/^console: Failed to load resource: the server responded with a status of 403/.test(line));
-    assert.deepEqual(unexpected, [], 'no other refusal or error');
+    // Nothing failed but the refusals the demo means, and every refused-resource console line is one of them.
+    await new Promise((r) => setTimeout(r, 300));
+    assert.deepEqual(problems, [], 'no other refusal or error');
+    // Each refused load Chrome logged is one of the refusals the demo means, or `/favicon.ico` (a known 404 in every mode: the
+    // app has no favicon.ico, and Chrome asks for one after a page without an icon link, such as the /launch/ 404).
+    const meant = new Set(allowed.map((line) => line.split(' ').at(-1)));
+    const unmeant = failedUrls.filter((url) => !meant.has(url) && new URL(url, 'http://x').pathname !== '/favicon.ico');
+    assert.deepEqual(unmeant, [], `refused loads that are not the demo's own refusals (${failedLoads} in all)`);
+    assert.deepEqual(sentWrites, [], 'the demo page sends no write but position saves, grant closes and the open route');
     assert.deepEqual(demoAsks, [], 'the page never asks /api/demo');
   } finally {
-    await browser?.close();
-    child.kill();
+    await browser.close();
+    child?.kill();
     await exited;
     runtime.removeDir(dataDir);
   }
