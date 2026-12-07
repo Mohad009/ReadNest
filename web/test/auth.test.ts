@@ -39,7 +39,7 @@ test('tokens: 32 random bytes as base64url, distinct each time', () => {
 
 test('tokens: the stored form is the SHA-256 hex and tokens of the wrong shape are not tokens', () => {
   const token = newToken();
-  assert.equal(hashToken(token), hashToken(token));
+  assert.equal(hashToken(token), createHash('sha256').update(token).digest('hex'));
   assert.match(hashToken(token), /^[0-9a-f]{64}$/);
   for (const value of ['', 'not-a-token', 'A'.repeat(42), 'A'.repeat(44), 'A'.repeat(42) + '=', 'A'.repeat(42) + '/', ' ' + 'A'.repeat(42)]) {
     assert.equal(isTokenShape(value), false, JSON.stringify(value));
