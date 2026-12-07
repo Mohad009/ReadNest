@@ -14,7 +14,7 @@ import { skipWithoutBuild } from './helpers/production-build.ts';
 const HELPERS = new URL('../../tests/acceptance/helpers/', import.meta.url);
 const SECRET = 'demo-edge-secret-for-the-browser-test-0123456789';
 
-type Locator = { click: () => Promise<void>; waitFor: (options?: Record<string, unknown>) => Promise<void>; count: () => Promise<number>; first: () => Locator; getAttribute: (name: string) => Promise<string | null>; isVisible: () => Promise<boolean> };
+type Locator = { click: () => Promise<void>; waitFor: (options?: Record<string, unknown>) => Promise<void>; count: () => Promise<number>; first: () => Locator; getAttribute: (name: string) => Promise<string | null>; isVisible: () => Promise<boolean>; check: () => Promise<void>; selectOption: (value: string) => Promise<string[]> };
 type Page = {
   goto: (url: string) => Promise<{ status: () => number } | null>;
   getByRole: (role: string, options?: Record<string, unknown>) => Locator;
@@ -219,6 +219,11 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
     // Arrow keys move through the items that are drawn and never stop on a hidden one (T-0074).
     await page.goto(`http://${appHost}/`);
     await page.getByRole('list', { name: 'Books' }).waitFor({ state: 'visible', timeout: 20_000 });
+    // A layout and a sort apply on screen and are not saved: no `PUT /api/preferences` (milestone review at e269d49; `sentWrites`).
+    await page.locator('[role="group"][aria-label="Layout"] button:has-text("List")').click();
+    await page.getByRole('combobox', { name: 'Sort' }).selectOption('author');
+    await page.locator('[role="group"][aria-label="Layout"] button:has-text("Grid")').click();
+    await page.getByRole('list', { name: 'Books' }).waitFor({ state: 'visible', timeout: 5000 });
     await page.locator('button[aria-label^="More actions for "]').first().click();
     await page.getByRole('menu').first().waitFor({ state: 'visible', timeout: 5000 });
     const walked = await page.evaluate(async () => {
@@ -273,6 +278,11 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
     }
     assert.ok(epubText.includes('Mira counted the steps'), `the EPUB shows in its frame: ${JSON.stringify(epubText.slice(0, 200))}\n${problems.join('\n')}`);
     assert.ok(page.frames().some((frame) => frame.url().startsWith(`http://${contentHost}/r/`)), 'the frame is on the content host');
+    // Appearance and direction apply and are not saved (milestone review at e269d49): no preference or direction PUT.
+    await page.getByRole('button', { name: 'Appearance' }).first().click();
+    await page.getByRole('radio', { name: 'Sepia' }).check();
+    await page.getByRole('radio', { name: 'Right to left' }).check();
+    await new Promise((r) => setTimeout(r, 1000)); // longer than the 400 ms preference save delay
 
     await page.goto(`http://${appHost}/books/${pdfId}`);
     await page.getByText(/^of \d+$/).first().waitFor({ state: 'visible', timeout: 30_000 }).catch(async (error: unknown) => {
@@ -286,7 +296,7 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
     const meant = new Set(allowed.map((line) => line.split(' ').at(-1)));
     const unmeant = failedUrls.filter((url) => !meant.has(url) && new URL(url, 'http://x').pathname !== '/favicon.ico');
     assert.deepEqual(unmeant, [], `refused loads that are not the demo's own refusals (${failedLoads} in all)`);
-    assert.deepEqual(sentWrites, [], 'the demo reader sends no write but the open route: no position save, no grant close');
+    assert.deepEqual(sentWrites, [], 'the demo sends no write but the open route: no position, preference or direction save, no grant close');
     assert.deepEqual(demoAsks, [], 'the page never asks /api/demo');
   } finally {
     await browser.close();

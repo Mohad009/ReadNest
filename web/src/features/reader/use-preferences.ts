@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEFAULT_PREFERENCES, type ReaderPreferences } from '../../lib/contracts.ts';
 import { api, isApiFailure } from '../api/client.ts';
 import { appIsDark } from './appearance.ts';
+import { useDemo } from '../demo/demo-mode.tsx';
 
 /** How long after the last change the preferences are saved (a held arrow key sends one request, not twenty). */
 const SAVE_DELAY_MS = 400;
@@ -32,6 +33,7 @@ const pick = (record: ReaderPreferences): ReaderPreferences => ({
 
 export function usePreferences(): PreferencesHandle {
   const [preferences, setPreferences] = useState<ReaderPreferences>(DEFAULT_PREFERENCES);
+  const demo = useDemo();
   const [loaded, setLoaded] = useState(false);
   const [dark, setDark] = useState(false);
   const revision = useRef(0);
@@ -70,6 +72,8 @@ export function usePreferences(): PreferencesHandle {
   }, []);
 
   const save = useCallback(async (): Promise<void> => {
+    // The hosted demo applies a change on screen and saves nothing (milestone review at e269d49).
+    if (demo) return;
     for (let conflicts = 0; conflicts <= MAX_CONFLICTS; conflicts += 1) {
       const values = latest.current;
       try {
@@ -85,7 +89,7 @@ export function usePreferences(): PreferencesHandle {
         return;
       }
     }
-  }, []);
+  }, [demo]);
 
   useEffect(
     () => () => {

@@ -86,7 +86,8 @@ export function EpubReader({
     const epubPending = pending !== null && pending.epub !== undefined ? pending : null;
     return { revision: progress.revision, savedOffset: null, pending: epubPending, start: startOf(book.content_hash, progress.locator, epubPending) };
   });
-  const { save, controllerRef } = useFrameSave({ bookId: book.id, contentHash: book.content_hash, grant: opened.grant, initial, readOnly: useDemo() });
+  const demo = useDemo();
+  const { save, controllerRef } = useFrameSave({ bookId: book.id, contentHash: book.content_hash, grant: opened.grant, initial, readOnly: demo });
 
   const frameRef = useRef<HTMLIFrameElement>(null);
   const proxyRef = useRef<FrameProxy | null>(null);
@@ -213,6 +214,8 @@ export function EpubReader({
   const chooseDirection = (value: DirectionSetting): void => {
     setDirection(value);
     proxyRef.current?.send({ type: 'direction', direction: value });
+    // The hosted demo keeps the choice on screen and saves nothing (milestone review at e269d49).
+    if (demo) return;
     // The override's revision is not in the open answer: the first change starts from 0 and adopts the revision a 409 reports
     // (T-0011's review, F4). Saves go one after another, so a later choice is never overtaken by an earlier one.
     directionQueue.current = directionQueue.current.then(async () => {
