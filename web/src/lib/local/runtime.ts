@@ -26,7 +26,7 @@ import { createExportService } from './exports.ts';
 import { createLibrary } from './library.ts';
 import { acquireOwnerLock, clearStaleOwnerLock, type OwnerLock } from './lock.ts';
 import { migrateLibrary } from './migration-copies.ts';
-import { LAUNCH_REFUSED_PAGE, SESSION_EXPIRED_PAGE, sendApiData, sendApiError, sendPage, sendRedirect, sendText } from './pages.ts';
+import { DEMO_SESSION_EXPIRED_PAGE, LAUNCH_REFUSED_PAGE, SESSION_EXPIRED_PAGE, sendApiData, sendApiError, sendPage, sendRedirect, sendText } from './pages.ts';
 import { prepareDataRoot, resolveDataRoot, storagePath } from './paths.ts';
 import { createPreparedFacts } from './prepared.ts';
 import { createProgressService } from './progress.ts';
@@ -202,7 +202,7 @@ function handleRequest(parts: Parts, req: IncomingMessage, res: ServerResponse, 
       // Every response from the content origin carries its headers, a refusal too (DES-0002, rule 6).
       if (req.headers.host === (parts.demo?.contentHost ?? `localhost:${parts.port}`)) setContentHeaders(res, parts.port);
       if (decision.json) sendApiError(res, decision.status, decision.code, head);
-      else sendPage(res, decision.status, SESSION_EXPIRED_PAGE, head);
+      else sendPage(res, decision.status, parts.demo ? DEMO_SESSION_EXPIRED_PAGE : SESSION_EXPIRED_PAGE, head);
       return;
     case 'launch': {
       const session = parts.auth.exchangeLaunchToken(decision.token);

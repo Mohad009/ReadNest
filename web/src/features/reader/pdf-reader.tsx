@@ -30,7 +30,7 @@ import { pdfBookmark } from '../annotations/bookmark-places.ts';
 import { BookmarkDialogs, BookmarkNoticeBar, BookmarksPanelBody } from '../annotations/bookmarks-panel.tsx';
 import { PdfNotesNotice } from '../annotations/notes-panel.tsx';
 import { useBookmarks } from '../annotations/use-bookmarks.ts';
-import { RUNTIME_STOPPED_MESSAGE, SESSION_EXPIRED_MESSAGE } from '../api/messages.ts';
+import { RUNTIME_STOPPED_MESSAGE, sessionExpiredMessage } from '../api/messages.ts';
 import { ProgressBar } from '../library/book-card.tsx';
 import { createFrameSearch } from '../search/frame-search.ts';
 import { SearchPanelBody } from '../search/search-panel.tsx';
@@ -201,7 +201,7 @@ export function PdfReader({
     }
   };
 
-  const view = describeSave(save, { runtimeStopped: RUNTIME_STOPPED_MESSAGE, sessionExpired: SESSION_EXPIRED_MESSAGE });
+  const view = describeSave(save, { runtimeStopped: RUNTIME_STOPPED_MESSAGE, sessionExpired: sessionExpiredMessage() });
   const ready = phase === 'ready' && position !== null;
   const percent = position === null ? null : pdfPercent(position.page, position.page_count);
 

@@ -3,7 +3,7 @@
 // No React imports.
 import type { ArchiveJob, ErrorCode, RestoreCounts, RestoreSummary } from '../../lib/contracts.ts';
 import type { ApiFailure } from '../api/client.ts';
-import { RUNTIME_STOPPED_MESSAGE, SESSION_EXPIRED_MESSAGE } from '../api/messages.ts';
+import { RUNTIME_STOPPED_MESSAGE, sessionExpiredMessage } from '../api/messages.ts';
 
 export const BACKUP_NOTE =
   'A backup holds your books, notes, positions, collections and settings in one file. It is not encrypted: keep it somewhere safe. Readnest does not delete or manage the copies you make.';
@@ -101,7 +101,7 @@ export function restoreFailureLine(code: ErrorCode | null, detail: string | null
 /** A request the page made that was refused or got no answer: what to say, and whether Try again may help. */
 export function requestFailureLine(failure: ApiFailure, kind: 'backup' | 'restore'): string {
   if (failure.kind === 'runtime_stopped') return RUNTIME_STOPPED_MESSAGE;
-  if (failure.kind === 'session_expired') return SESSION_EXPIRED_MESSAGE;
+  if (failure.kind === 'session_expired') return sessionExpiredMessage();
   if (kind === 'backup') {
     if (failure.code === 'job_busy') return 'A backup or a restore is already in progress. Wait for it to end, or cancel it.';
     if (failure.code === 'disk_full') return backupFailureLine('disk_full', null);

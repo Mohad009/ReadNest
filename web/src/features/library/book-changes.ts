@@ -9,7 +9,7 @@
 import type { BookDetail, BookProgress, ReadingStatus, UpdateBookRequest } from '../../lib/contracts.ts';
 import { BOOK_AUTHOR_MAX, BOOK_TITLE_MAX } from '../../lib/contracts.ts';
 import { toFailure, type ApiClient, type ApiFailure } from '../api/client.ts';
-import { RUNTIME_STOPPED_MESSAGE, SESSION_EXPIRED_MESSAGE } from '../api/messages.ts';
+import { RUNTIME_STOPPED_MESSAGE, sessionExpiredMessage } from '../api/messages.ts';
 import { createLibrarySync } from './library-sync.ts';
 
 export type Book = BookDetail<BookProgress>;
@@ -184,7 +184,7 @@ export function announceLibraryRestored(): void {
 /** What a failed change says, in the screen's words; `retry` says whether Retry can help. */
 export function changeFailureMessage(failure: ApiFailure): string {
   if (failure.kind === 'runtime_stopped') return RUNTIME_STOPPED_MESSAGE;
-  if (failure.kind === 'session_expired') return SESSION_EXPIRED_MESSAGE;
+  if (failure.kind === 'session_expired') return sessionExpiredMessage();
   if (failure.status === 404) return 'This book is not in your library any more, so the change was not saved.';
   if (failure.code === 'invalid_text') return 'A title or author cannot have line breaks or other control characters.';
   if (isRetryable(failure)) return 'Readnest could not save this. Try again.';

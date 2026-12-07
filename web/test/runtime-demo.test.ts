@@ -8,6 +8,7 @@ import { after, test } from 'node:test';
 import type { ApiError } from '../src/lib/contracts.ts';
 import { DEMO_EDGE_HEADER, type DemoSettings } from '../src/lib/local/demo.ts';
 import { createAuthStore } from '../src/lib/local/auth.ts';
+import { DEMO_SESSION_EXPIRED_PAGE } from '../src/lib/local/pages.ts';
 import { StartupError, startRuntime, type App, type Runtime } from '../src/lib/local/runtime.ts';
 import { send, sessionPair } from './helpers/http.ts';
 
@@ -116,4 +117,17 @@ test('demo runtime: bad settings stop the start with one line', async () => {
     startRuntime({ env: { PORT: '0', READNEST_DATA_DIR: dir, READNEST_DEMO: '1' }, createApp: fakeApp }),
     (error) => error instanceof StartupError && !error.message.includes('\n'),
   );
+});
+
+test('T-0078: a demo page refused for want of a session says to reload, not to run npm run open', async () => {
+  await withDemo(async (runtime) => {
+    const page = await send({ port: runtime.port, host: DEMO.appHost, method: 'HEAD', path: '/library', headers: EDGE });
+    assert.equal(page.status, 401);
+    // HEAD sends no body, so the page is told apart by its length (the local page is longer).
+    if (page.headers['content-length'] !== undefined) assert.equal(Number(page.headers['content-length']), Buffer.byteLength(DEMO_SESSION_EXPIRED_PAGE));
+    assert.match(DEMO_SESSION_EXPIRED_PAGE, /reload the page/);
+    assert.doesNotMatch(DEMO_SESSION_EXPIRED_PAGE, /npm run open|terminal/);
+    const get = await send({ port: runtime.port, host: DEMO.appHost, path: '/library', headers: { ...EDGE, cookie: 'readnest_session=' + 'A'.repeat(43) } });
+    assert.equal(get.status, 303, 'a GET with a dead cookie gets a new session instead');
+  });
 });

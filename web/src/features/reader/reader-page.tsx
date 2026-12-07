@@ -21,7 +21,7 @@ import { useTxtHighlights } from './use-txt-highlights.ts';
 import { BookmarkDialogs, BookmarkNoticeBar, BookmarksPanelBody } from '../annotations/bookmarks-panel.tsx';
 import { useBookmarks } from '../annotations/use-bookmarks.ts';
 import { api, toFailure } from '../api/client.ts';
-import { failureMessage, RUNTIME_STOPPED_MESSAGE, SESSION_EXPIRED_MESSAGE } from '../api/messages.ts';
+import { failureMessage, RUNTIME_STOPPED_MESSAGE, sessionExpiredMessage } from '../api/messages.ts';
 import { ProgressBar } from '../library/book-card.tsx';
 import { READING_THEMES, frameAppearance, txtAppearanceStyle } from './appearance.ts';
 import { DeletedBook } from './deleted-book.tsx';
@@ -378,7 +378,7 @@ function ReaderView({ book, text, restoreOffset, initial }: Loaded) {
     };
   }, [book.id, book.content_hash, initial, paragraphs, text, lineY]);
 
-  const view = describeSave(save, { runtimeStopped: RUNTIME_STOPPED_MESSAGE, sessionExpired: SESSION_EXPIRED_MESSAGE });
+  const view = describeSave(save, { runtimeStopped: RUNTIME_STOPPED_MESSAGE, sessionExpired: sessionExpiredMessage() });
   const failing = view.tone === 'danger';
 
   return (

@@ -11,7 +11,7 @@ import { useDemo } from '../demo/demo-mode.tsx';
 import { buttonClass } from '../../components/button.tsx';
 import { ArrowLeftIcon, DownloadIcon, RefreshIcon, UploadIcon } from '../../components/icons.tsx';
 import { Notice } from '../../components/notice.tsx';
-import { RUNTIME_STOPPED_MESSAGE, SESSION_EXPIRED_MESSAGE } from '../api/messages.ts';
+import { RUNTIME_STOPPED_MESSAGE, sessionExpiredMessage } from '../api/messages.ts';
 import {
   BACKUP_DOWNLOADED,
   BACKUP_EXPIRED,
@@ -268,7 +268,7 @@ export function BackupPage() {
                 </button>
               }
             >
-              {jobs.unreadable.kind === 'session_expired' ? SESSION_EXPIRED_MESSAGE : jobs.unreadable.kind === 'runtime_stopped' ? RUNTIME_STOPPED_MESSAGE : 'Readnest could not read your backups. Try again.'}
+              {jobs.unreadable.kind === 'session_expired' ? sessionExpiredMessage() : jobs.unreadable.kind === 'runtime_stopped' ? RUNTIME_STOPPED_MESSAGE : 'Readnest could not read your backups. Try again.'}
             </Notice>
           </div>
         ) : (

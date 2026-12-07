@@ -34,7 +34,7 @@ import { epubBookmark } from '../annotations/bookmark-places.ts';
 import { BookmarkDialogs, BookmarkNoticeBar, BookmarksPanelBody } from '../annotations/bookmarks-panel.tsx';
 import { useBookmarks } from '../annotations/use-bookmarks.ts';
 import { api, isApiFailure } from '../api/client.ts';
-import { RUNTIME_STOPPED_MESSAGE, SESSION_EXPIRED_MESSAGE } from '../api/messages.ts';
+import { RUNTIME_STOPPED_MESSAGE, sessionExpiredMessage } from '../api/messages.ts';
 import { ProgressBar } from '../library/book-card.tsx';
 import { createFrameSearch } from '../search/frame-search.ts';
 import { SearchPanelBody } from '../search/search-panel.tsx';
@@ -331,7 +331,7 @@ export function EpubReader({
     }
   };
 
-  const view = describeSave(save, { runtimeStopped: RUNTIME_STOPPED_MESSAGE, sessionExpired: SESSION_EXPIRED_MESSAGE });
+  const view = describeSave(save, { runtimeStopped: RUNTIME_STOPPED_MESSAGE, sessionExpired: sessionExpiredMessage() });
   const percent = position === null ? (initial.start === null ? 0 : null) : percentOf(position.total_progression);
   const atFirst = position === null || position.chapter_index <= 0;
   const atLast = position === null || position.chapter_index >= position.chapter_count - 1;
