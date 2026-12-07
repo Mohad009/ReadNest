@@ -273,3 +273,15 @@ test('the timer: wakeAt is set while a change waits or a retry is due, and null 
   m.send({ type: 'position', at: 20, position: { offset: 30 } });
   assert.equal(m.state.wakeAt, SAVE_INTERVAL_MS);
 });
+
+test('a save the read-only demo refuses shows nothing, where any other refusal shows Not saved — retrying (T-0073)', () => {
+  const demo = machine();
+  demo.send({ type: 'position', at: 0, position: { offset: 10 } });
+  demo.send({ type: 'failed', at: 0, failure: { kind: 'error', status: 403, code: 'demo_read_only' } });
+  assert.equal(describeSave(demo.state, messages).label, null);
+  assert.equal(describeSave(demo.state, messages).tone, 'neutral');
+  const other = machine();
+  other.send({ type: 'position', at: 0, position: { offset: 10 } });
+  other.send({ type: 'failed', at: 0, failure: { kind: 'error', status: 403, code: 'origin_refused' } });
+  assert.equal(describeSave(other.state, messages).label, 'Not saved — retrying');
+});

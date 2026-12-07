@@ -64,7 +64,7 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
   const contentHost = `books.example.test:${port}`;
   const child = spawn(process.execPath, ['web/server.ts'], {
     cwd: new URL('../../', import.meta.url),
-    env: { ...process.env, READNEST_DEMO: '1', READNEST_DEMO_APP_HOST: appHost, READNEST_DEMO_CONTENT_HOST: contentHost, READNEST_DEMO_EDGE_SECRET: SECRET, PORT: String(port), READNEST_DATA_DIR: dataDir },
+    env: { ...process.env, READNEST_DEMO: '1', READNEST_DEMO_APP_HOST: appHost, READNEST_DEMO_CONTENT_HOST: contentHost, READNEST_DEMO_EDGE_SECRET: SECRET, READNEST_DEMO_SCHEME: 'http', PORT: String(port), READNEST_DATA_DIR: dataDir },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const lines: string[] = [];
@@ -84,12 +84,16 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
 
     browser = await chromium.launch({ channel: 'chrome', headless: true, // The real demo is https; Chrome gives plain http on a fake host no crypto.randomUUID unless told it is secure.
       args: [`--host-resolver-rules=MAP demo.example.test 127.0.0.1, MAP books.example.test 127.0.0.1`, `--unsafely-treat-insecure-origin-as-secure=http://${appHost},http://${contentHost}`] });
-    const context = await browser.newContext({ extraHTTPHeaders: { 'x-readnest-edge': SECRET, 'x-forwarded-proto': 'http' } });
+    const context = await browser.newContext({ extraHTTPHeaders: { 'x-readnest-edge': SECRET } });
     const page = await context.newPage();
     const problems: string[] = [];
     page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
     page.on('pageerror', (e) => problems.push(`pageerror: ${String(e)}`));
-    page.on('response', (r) => r.status() >= 400 && problems.push(`${r.status()} ${r.url()}`));
+    const refusedSaves: string[] = [];
+    page.on('response', (r) => {
+      if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`);
+      if (r.status() === 403 && r.request().method() !== 'GET' && r.url().includes('/progress')) refusedSaves.push(`${r.request().method()} ${r.url()}`);
+    });
     await page.goto(`http://${appHost}/`);
 
     // The banner, with its link, and the book.
@@ -124,8 +128,11 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
       throw new Error(`the reader did not show at ${page.url()}: ${await page.evaluate(() => document.body.innerText.slice(0, 400))}\n${problems.join('\n')}\n${String(error)}`);
     });
     assert.equal(await page.getByText('Bookmark this place', { exact: true }).first().isVisible().catch(() => false), false, 'no bookmark control in the reader');
-    // A refused position save shows no error.
-    await new Promise((r) => setTimeout(r, 3000));
+    // The reader's own position save is refused by the gate, and the page says nothing about it.
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    for (let i = 0; i < 100 && !refusedSaves.some((entry) => entry.startsWith('PUT ')); i += 1) await new Promise((r) => setTimeout(r, 100));
+    assert.ok(refusedSaves.some((entry) => entry.startsWith('PUT ')), `a position save was sent and refused: ${refusedSaves.join(' | ')}`);
+    await new Promise((r) => setTimeout(r, 500));
     assert.equal(await page.getByText(/Not saved/i).first().isVisible().catch(() => false), false, 'no save error shown');
   } finally {
     await browser?.close();

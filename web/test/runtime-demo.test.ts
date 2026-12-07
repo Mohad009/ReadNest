@@ -14,7 +14,7 @@ import { send, sessionPair } from './helpers/http.ts';
 const scratch = mkdtempSync(path.join(tmpdir(), 'readnest-demo-'));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
-const DEMO: DemoSettings = { appHost: 'demo.example.test', contentHost: 'books.example.test', edgeSecret: 'e'.repeat(40) };
+const DEMO: DemoSettings = { appHost: 'demo.example.test', contentHost: 'books.example.test', edgeSecret: 'e'.repeat(40), scheme: 'https' };
 const EDGE = { [DEMO_EDGE_HEADER]: DEMO.edgeSecret };
 const fakeApp = async (): Promise<App> => ({
   handle(_req, res) {

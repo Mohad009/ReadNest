@@ -7,7 +7,7 @@ import { decideGate, type GateDecision, type GateRequest } from '../src/lib/loca
 const APP = 'demo.example.test';
 const CONTENT = 'books.example.test';
 const SECRET = 'x'.repeat(40);
-const DEMO: DemoSettings = { appHost: APP, contentHost: CONTENT, edgeSecret: SECRET };
+const DEMO: DemoSettings = { appHost: APP, contentHost: CONTENT, edgeSecret: SECRET, scheme: 'https' };
 
 type Row = { name: string; method?: string; url?: string; host?: string | undefined; edge?: string | undefined; upgrade?: boolean; session?: boolean; expect: GateDecision };
 const refuse = (status: number, code: ErrorCode, json = true): GateDecision => ({ kind: 'refuse', status, code, json });
@@ -83,6 +83,7 @@ const BAD: [string, Record<string, string | undefined>][] = [
   ['app host with path', { READNEST_DEMO_APP_HOST: 'demo.example.test/x' }],
   ['app host uppercase', { READNEST_DEMO_APP_HOST: 'Demo.example.test' }],
   ['missing content host', { READNEST_DEMO_CONTENT_HOST: undefined }],
+  ['bad scheme', { READNEST_DEMO_SCHEME: 'ftp' }],
   ['same hosts', { READNEST_DEMO_CONTENT_HOST: APP }],
   ['missing secret', { READNEST_DEMO_EDGE_SECRET: undefined }],
   ['short secret', { READNEST_DEMO_EDGE_SECRET: 'short' }],

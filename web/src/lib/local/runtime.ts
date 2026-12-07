@@ -134,9 +134,9 @@ export function parsePort(value: string | undefined): number {
 }
 
 /** Demo cookies are Lax, not Strict: a visitor arriving from the README link would otherwise lose the cookie on the redirect back. */
-function sessionCookie(token: string, demo = false, secure = true): string {
+function sessionCookie(token: string, demo: DemoSettings | null = null): string {
   return demo
-    ? `${SESSION_COOKIE_NAME}=${token}; HttpOnly;${secure ? ' Secure;' : ''} SameSite=Lax; Path=/; Max-Age=${DEMO_SESSION_TTL_SECONDS}`
+    ? `${SESSION_COOKIE_NAME}=${token}; HttpOnly;${demo.scheme === 'https' ? ' Secure;' : ''} SameSite=Lax; Path=/; Max-Age=${DEMO_SESSION_TTL_SECONDS}`
     : `${SESSION_COOKIE_NAME}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL_SECONDS}`;
 }
 
@@ -201,7 +201,7 @@ function handleRequest(parts: Parts, req: IncomingMessage, res: ServerResponse, 
     case 'demo-session': {
       // Nobody launches a demo, so a visitor's first request for `/` opens a short session and comes straight back.
       const session = parts.auth.issueDemoSession(DEMO_SESSION_TTL_SECONDS * 1000, DEMO_MAX_SESSIONS);
-      sendRedirect(res, decision.location, { 'Set-Cookie': sessionCookie(session, true, firstHeader(req.headers['x-forwarded-proto']) !== 'http') });
+      sendRedirect(res, decision.location, { 'Set-Cookie': sessionCookie(session, parts.demo) });
       return;
     }
     case 'control': {
@@ -390,7 +390,7 @@ export async function startRuntime(options: RuntimeOptions): Promise<Runtime> {
     // One worker at a time, for imports and a restore's books alike (DES-0005).
     const slot = createWorkerSlot();
     runner = createJobRunner({ db, dataRoot, now, slot, ...options.overrides?.runner });
-    const grants = createReadGrants({ db, dataRoot, profileId: auth.profileId, contentOrigin: () => (demo ? `https://${demo.contentHost}` : `http://localhost:${parts.port}`), now });
+    const grants = createReadGrants({ db, dataRoot, profileId: auth.profileId, contentOrigin: () => (demo ? `${demo.scheme}://${demo.contentHost}` : `http://localhost:${parts.port}`), now });
     deletions = createDeletionService({ db, dataRoot, profileId: auth.profileId, grants, now, log, removeFolder: options.overrides?.removeFolder });
     // Every book that was being deleted when the runtime stopped is finished before it serves (DES-0004, I24); a failure is recorded, and Retry is offered.
     const resumed = await deletions.resume();
@@ -457,7 +457,7 @@ export async function startRuntime(options: RuntimeOptions): Promise<Runtime> {
 
     const boundPort = await listen(server, port, demo ? DEMO_HOST : HOST);
     parts.port = boundPort;
-    parts.origin = demo ? `https://${demo.appHost}` : `http://${HOST}:${boundPort}`;
+    parts.origin = demo ? `${demo.scheme}://${demo.appHost}` : `http://${HOST}:${boundPort}`;
     if (demo) setFrameAncestor(parts.origin);
 
     app = await options.createApp({ port: boundPort });

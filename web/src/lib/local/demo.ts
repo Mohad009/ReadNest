@@ -10,6 +10,8 @@ export type DemoSettings = {
   contentHost: string;
   /** Value the edge adds in the `x-readnest-edge` header; a request without it is refused. */
   edgeSecret: string;
+  /** `https` in every real demo; `http` exists only so the browser test can run the demo without a certificate (READNEST_DEMO_SCHEME=http). */
+  scheme: 'http' | 'https';
 };
 
 const HOST_PATTERN = /^(?=.{1,253}(?::\d{1,5})?$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(?::\d{1,5})?$/;
@@ -24,11 +26,13 @@ export function readDemoSettings(env: Record<string, string | undefined>): DemoS
   const appHost = env.READNEST_DEMO_APP_HOST;
   const contentHost = env.READNEST_DEMO_CONTENT_HOST;
   const edgeSecret = env.READNEST_DEMO_EDGE_SECRET;
+  const scheme = env.READNEST_DEMO_SCHEME ?? 'https';
+  if (scheme !== 'http' && scheme !== 'https') throw new DemoConfigError('READNEST_DEMO_SCHEME must be https (http is for tests only).');
   if (!appHost || !HOST_PATTERN.test(appHost)) throw new DemoConfigError('READNEST_DEMO_APP_HOST must be a lowercase host name such as app.example.com.');
   if (!contentHost || !HOST_PATTERN.test(contentHost)) throw new DemoConfigError('READNEST_DEMO_CONTENT_HOST must be a lowercase host name such as books.example.com.');
   if (appHost === contentHost) throw new DemoConfigError('READNEST_DEMO_APP_HOST and READNEST_DEMO_CONTENT_HOST must differ (two origins).');
   if (!edgeSecret || edgeSecret.length < MIN_EDGE_SECRET_LENGTH || /\s/.test(edgeSecret)) {
     throw new DemoConfigError(`READNEST_DEMO_EDGE_SECRET must be at least ${MIN_EDGE_SECRET_LENGTH} characters with no spaces.`);
   }
-  return { appHost, contentHost, edgeSecret };
+  return { appHost, contentHost, edgeSecret, scheme };
 }

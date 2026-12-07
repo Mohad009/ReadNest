@@ -427,7 +427,7 @@ export function LibraryPage() {
               {title}
             </h1>
             {screen.view === 'collection' && collection !== null ? (
-              <div className="flex flex-wrap gap-2">
+              <div data-write className="flex flex-wrap gap-2">
                 <button type="button" className={buttonClass.secondary} onClick={() => setDialog('rename')}>
                   Rename collection
                 </button>
