@@ -1,0 +1,102 @@
+// Demo mode in one process with a stand-in for Next.js: no launch link, the two configured hosts, the edge secret, the
+// automatic short session, 403 `demo_read_only` for writes, and a bounded session table.
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { after, test } from 'node:test';
+import type { ApiError } from '../src/lib/contracts.ts';
+import { DEMO_EDGE_HEADER, type DemoSettings } from '../src/lib/local/demo.ts';
+import { createAuthStore } from '../src/lib/local/auth.ts';
+import { StartupError, startRuntime, type App, type Runtime } from '../src/lib/local/runtime.ts';
+import { send, sessionPair } from './helpers/http.ts';
+
+const scratch = mkdtempSync(path.join(tmpdir(), 'readnest-demo-'));
+after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+
+const DEMO: DemoSettings = { appHost: 'demo.example.test', contentHost: 'books.example.test', edgeSecret: 'e'.repeat(40) };
+const EDGE = { [DEMO_EDGE_HEADER]: DEMO.edgeSecret };
+const fakeApp = async (): Promise<App> => ({
+  handle(_req, res) {
+    res.writeHead(200, { 'Content-Type': 'text/html' });
+    res.end('<h1>app</h1>');
+  },
+});
+
+async function withDemo(body: (runtime: Runtime) => Promise<void>): Promise<void> {
+  const dir = mkdtempSync(path.join(scratch, 'data-'));
+  const runtime = await startRuntime({ env: { PORT: '0', READNEST_DATA_DIR: dir }, createApp: fakeApp, demo: DEMO });
+  try {
+    await body(runtime);
+  } finally {
+    await runtime.stop();
+  }
+}
+
+test('demo runtime: no launch link, public origin, no control route', async () => {
+  await withDemo(async (runtime) => {
+    assert.equal(runtime.demo, true);
+    assert.equal(runtime.launchLink, '');
+    assert.equal(runtime.origin, 'https://demo.example.test');
+    assert.throws(() => runtime.issueLaunchLink());
+    const launch = await send({ port: runtime.port, host: DEMO.appHost, path: '/launch/' + 'A'.repeat(43), headers: EDGE });
+    assert.equal(launch.status, 404);
+    const control = await send({ port: runtime.port, host: DEMO.appHost, method: 'POST', path: '/__control/launch-link', headers: EDGE });
+    assert.equal(control.status, 403);
+    assert.equal(control.json<ApiError>().error.code, 'demo_read_only');
+  });
+});
+
+test('demo runtime: edge secret and hosts are enforced; / gives a short Secure session', async () => {
+  await withDemo(async (runtime) => {
+    const port = runtime.port;
+    assert.equal((await send({ port, host: DEMO.appHost, path: '/' })).status, 403);
+    assert.equal((await send({ port, host: '127.0.0.1:' + port, path: '/', headers: EDGE })).status, 403);
+    const first = await send({ port, host: DEMO.appHost, path: '/', headers: EDGE });
+    assert.equal(first.status, 303);
+    const setCookie = String(first.headers['set-cookie']);
+    assert.match(setCookie, /HttpOnly/);
+    assert.match(setCookie, /Secure/);
+    assert.match(setCookie, /Max-Age=1800/);
+    const cookie = sessionPair(first)!;
+    const page = await send({ port, host: DEMO.appHost, path: '/', cookie, headers: EDGE });
+    assert.equal(page.status, 200);
+    const write = await send({ port, host: DEMO.appHost, method: 'POST', path: '/api/imports', cookie, origin: 'https://demo.example.test', headers: EDGE });
+    assert.equal(write.status, 403);
+    assert.equal(write.json<ApiError>().error.code, 'demo_read_only');
+    const apiNoSession = await send({ port, host: DEMO.appHost, path: '/api/books', headers: EDGE });
+    assert.equal(apiNoSession.status, 401);
+  });
+});
+
+test('demo runtime: the content host serves only /r/ and carries the app as frame ancestor', async () => {
+  await withDemo(async (runtime) => {
+    const refused = await send({ port: runtime.port, host: DEMO.contentHost, path: '/', headers: EDGE });
+    assert.equal(refused.status, 403);
+    assert.match(String(refused.headers['content-security-policy']), /frame-ancestors https:\/\/demo\.example\.test/);
+    const noEdge = await send({ port: runtime.port, host: DEMO.contentHost, path: '/r/x/', headers: {} });
+    assert.equal(noEdge.status, 403);
+  });
+});
+
+test('demo runtime: the session table stays bounded', async () => {
+  await withDemo(async (runtime) => {
+    const count = () => (runtime.db.prepare('SELECT COUNT(*) AS n FROM sessions').get() as { n: number }).n;
+    for (let i = 0; i < 5; i += 1) await send({ port: runtime.port, host: DEMO.appHost, path: '/', headers: EDGE });
+    assert.equal(count(), 5);
+    const auth = createAuthStore(runtime.db);
+    for (let i = 0; i < 10; i += 1) auth.issueDemoSession(60_000, 3);
+    assert.equal(count(), 3);
+    const newest = auth.issueDemoSession(60_000, 3);
+    assert.equal(auth.isSessionValid(newest), true);
+    assert.equal(count(), 3);
+  });
+});
+
+test('demo runtime: bad settings stop the start with one line', async () => {
+  const dir = mkdtempSync(path.join(scratch, 'data-'));
+  await assert.rejects(
+    startRuntime({ env: { PORT: '0', READNEST_DATA_DIR: dir, READNEST_DEMO: '1' }, createApp: fakeApp }),
+    (error) => error instanceof StartupError && !error.message.includes('\n'),
+  );
+});

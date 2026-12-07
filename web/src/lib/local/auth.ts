@@ -42,6 +42,11 @@ export type AuthStore = {
   /** Spends a launch token and opens a session. Returns the session token, or null for an unknown, used or expired token. */
   exchangeLaunchToken(token: string): string | null;
   isSessionValid(token: string): boolean;
+  /**
+   * Demo mode only: opens a session for a visitor with no launch link, valid for `ttlMs`. Expired sessions are deleted first; if
+   * `maxActive` unexpired ones remain, the oldest are deleted too, so the table cannot grow without limit.
+   */
+  issueDemoSession(ttlMs: number, maxActive: number): string;
   /** Deletes expired launch tokens and expired sessions. */
   purgeExpired(): void;
 };
@@ -61,6 +66,8 @@ export function createAuthStore(db: DatabaseSync, now: () => number = Date.now):
   const findSession = db.prepare('SELECT 1 AS ok FROM sessions WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > ?');
   const purgeLaunch = db.prepare('DELETE FROM launch_tokens WHERE expires_at <= ?');
   const purgeSessions = db.prepare('DELETE FROM sessions WHERE expires_at <= ?');
+  const countSessions = db.prepare('SELECT COUNT(*) AS n FROM sessions');
+  const trimSessions = db.prepare('DELETE FROM sessions WHERE id IN (SELECT id FROM sessions ORDER BY created_at, id LIMIT ?)');
 
   return {
     profileId: owner,
@@ -84,6 +91,17 @@ export function createAuthStore(db: DatabaseSync, now: () => number = Date.now):
     isSessionValid(token) {
       if (!isTokenShape(token)) return false;
       return findSession.get(hashToken(token), iso(now())) !== undefined;
+    },
+    issueDemoSession(ttlMs, maxActive) {
+      const at = now();
+      const sessionToken = newToken();
+      inTransaction(db, () => {
+        purgeSessions.run(iso(at));
+        const { n } = countSessions.get() as { n: number };
+        if (n >= maxActive) trimSessions.run(n - maxActive + 1);
+        insertSession.run(randomUUID(), owner, hashToken(sessionToken), iso(at), iso(at + ttlMs));
+      });
+      return sessionToken;
     },
     purgeExpired() {
       const at = iso(now());

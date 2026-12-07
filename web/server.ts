@@ -20,7 +20,7 @@ async function createNextApp({ port }: { port: number }): Promise<App> {
     throw new Error('There is no production build yet. Run npm run build in the web folder, then start again.');
   }
   const { default: next } = await import('next');
-  const app = next({ dev: false, dir: webDir, hostname: '127.0.0.1', port });
+  const app = next({ dev: false, dir: webDir, hostname: process.env.READNEST_DEMO === '1' ? '0.0.0.0' : '127.0.0.1', port });
   await app.prepare();
   const handle = app.getRequestHandler();
   return { handle: (req, res) => handle(req, res), close: () => app.close() };
@@ -47,9 +47,14 @@ try {
 
 if (runtime) {
   const started = runtime;
-  print(`Readnest is running at ${started.origin}/`);
-  print(`Launch link (works once): ${started.launchLink}`);
-  if (!process.argv.slice(2).includes('--no-open')) openInBrowser(started.launchLink);
+  if (started.demo) {
+    // Demo mode: no launch link, no browser. The host's router forwards visitors to this port.
+    print(`Readnest demo (read-only) is listening on port ${started.port} for ${started.origin}/`);
+  } else {
+    print(`Readnest is running at ${started.origin}/`);
+    print(`Launch link (works once): ${started.launchLink}`);
+    if (!process.argv.slice(2).includes('--no-open')) openInBrowser(started.launchLink);
+  }
 
   let stopping = false;
   const shutdown = (): void => {
