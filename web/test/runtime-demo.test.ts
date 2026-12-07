@@ -110,9 +110,9 @@ test('demo runtime: an expired demo session stops working and a deep link comes 
     assert.equal(auth.isSessionValid(token), false);
     auth.issueDemoSession(1000, 10);
     assert.equal((runtime.db.prepare('SELECT COUNT(*) AS n FROM sessions WHERE expires_at <= ?').get(new Date(clock).toISOString()) as { n: number }).n, 0);
-    const deep = await send({ port: runtime.port, host: DEMO.appHost, path: '/books/abc', headers: EDGE });
+    const deep = await send({ port: runtime.port, host: DEMO.appHost, path: '/books/abc?x=1', headers: EDGE });
     assert.equal(deep.status, 303);
-    assert.equal(deep.headers.location, '/books/abc');
+    assert.equal(deep.headers.location, '/books/abc?x=1', 'the query comes back too (T-0081)');
   });
 });
 

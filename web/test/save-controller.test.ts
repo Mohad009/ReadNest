@@ -26,7 +26,7 @@ class MemoryStorage implements PendingStorage {
 
 type Call = { request: SaveProgressRequest<ReadingLocator>; keepalive: boolean; resolve: (saved: ProgressSaved) => void; reject: (error: unknown) => void };
 
-function rig(initial = { revision: 0, savedOffset: null as number | null, pending: null as ReturnType<typeof readPending> }, storage: MemoryStorage | null = new MemoryStorage()) {
+function rig(initial = { revision: 0, savedOffset: null as number | null, pending: null as ReturnType<typeof readPending> }, storage: MemoryStorage | null = new MemoryStorage(), readOnly = false) {
   let clock = 1_000;
   let timer: { at: number; callback: () => void } | null = null;
   let ids = 0;
@@ -51,6 +51,7 @@ function rig(initial = { revision: 0, savedOffset: null as number | null, pendin
           calls.push({ request, keepalive: options.keepalive, resolve, reject });
         }),
       onChange: (state) => states.push(state),
+      readOnly,
     },
     initial,
   );
@@ -217,4 +218,18 @@ test('failureOf: an API failure keeps its kind, anything else counts as a stoppe
   assert.deepEqual(failureOf(new ApiFailure('operation_reused', 409, 'operation_id_reused')), { kind: 'operation_reused' });
   assert.deepEqual(failureOf(new ApiFailure('http', 422, 'invalid_locator')), { kind: 'error', status: 422, code: 'invalid_locator' });
   assert.deepEqual(failureOf(new TypeError('x')), { kind: 'runtime_stopped' });
+});
+
+test('T-0081: a read-only controller (the hosted demo) keeps and sends nothing, and never retries', async () => {
+  const pending = { operation_id: 'op-old-abcdef', expected_revision: 0, offset: 7, quote: 'old' } as unknown as ReturnType<typeof readPending>;
+  const storage = new MemoryStorage();
+  const r = rig({ revision: 0, savedOffset: null, pending }, storage, true);
+  r.controller.position({ offset: 42, quote: 'the quote' });
+  r.advance(SAVE_INTERVAL_MS * 3);
+  r.controller.flush();
+  r.controller.retryNow();
+  await r.settle();
+  assert.equal(r.calls.length, 0, 'no save is sent, not even the pending one');
+  assert.equal(storage.items.size, 0, 'nothing is kept in sessionStorage');
+  r.controller.dispose();
 });

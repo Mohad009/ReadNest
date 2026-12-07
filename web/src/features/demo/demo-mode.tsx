@@ -18,7 +18,7 @@ export function DemoProvider({ demo, children }: { demo: boolean; children: Reac
         <p role="note" data-testid="demo-banner" className="bg-surface-muted px-4 py-1.5 text-center text-sm text-text">
           Demo: read-only.{' '}
           <a href={DEMO_REPO_URL} className="font-semibold text-accent underline" rel="noopener noreferrer">
-            Download ReadNest
+            Download Readnest
           </a>{' '}
           to use your own books.
         </p>

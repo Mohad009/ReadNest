@@ -20,12 +20,15 @@ export function useFrameSave({
   contentHash,
   grant,
   initial,
+  readOnly = false,
 }: {
   bookId: string;
   contentHash: string;
   grant: string;
   /** Fixed for the life of the reader (held in state by the caller). */
   initial: InitialSave;
+  /** The hosted demo (T-0081, N6): no save is sent and the grant is not closed (the demo refuses both; the grant ends with its session). */
+  readOnly?: boolean;
 }): { save: SaveState; controllerRef: RefObject<SaveController | null> } {
   const [save, setSave] = useState<SaveState>(() => initialState(initial));
   const controllerRef = useRef<SaveController | null>(null);
@@ -42,6 +45,7 @@ export function useFrameSave({
         newOperationId: () => crypto.randomUUID(),
         put: (request, options) => api.putProgress(bookId, request, options),
         onChange: setSave,
+        readOnly,
       },
       initial,
     );
@@ -51,7 +55,7 @@ export function useFrameSave({
     };
     const onHide = (): void => {
       controller.flush();
-      void api.closeGrant(grant, { keepalive: true }).catch(() => undefined);
+      if (!readOnly) void api.closeGrant(grant, { keepalive: true }).catch(() => undefined);
     };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', onHide);
@@ -61,9 +65,9 @@ export function useFrameSave({
       controller.flush();
       controller.dispose();
       controllerRef.current = null;
-      void api.closeGrant(grant, { keepalive: true }).catch(() => undefined);
+      if (!readOnly) void api.closeGrant(grant, { keepalive: true }).catch(() => undefined);
     };
-  }, [bookId, contentHash, initial, grant]);
+  }, [bookId, contentHash, initial, grant, readOnly]);
 
   return { save, controllerRef };
 }

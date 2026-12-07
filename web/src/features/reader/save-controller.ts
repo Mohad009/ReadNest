@@ -33,6 +33,8 @@ export type ControllerDeps = {
   /** PUT /api/books/:id/progress. Rejects with an ApiFailure (anything else counts as a stopped runtime). */
   put: (request: SaveProgressRequest<ReadingLocator>, options: { keepalive: boolean }) => Promise<ProgressSaved>;
   onChange: (state: SaveState) => void;
+  /** The hosted demo (T-0081, N6): the gate refuses every save, so nothing is kept or sent, and nothing is retried. */
+  readOnly?: boolean;
 };
 
 export type SaveController = {
@@ -167,7 +169,7 @@ export function createSaveController(deps: ControllerDeps, initial: InitialSave)
 
   const apply = ({ state: next, effects }: SaveStep): void => {
     state = next;
-    for (const effect of effects as SaveEffect[]) {
+    for (const effect of deps.readOnly ? [] : (effects as SaveEffect[])) {
       if (effect.type === 'persist') persist(effect.save);
       else send(effect.save, effect.keepalive);
     }
@@ -184,12 +186,14 @@ export function createSaveController(deps: ControllerDeps, initial: InitialSave)
   };
 
   function dispatch(event: SaveEvent): void {
+    // A read-only reader has no save to make: a moved position or a flush changes nothing (T-0081, N6).
+    if (deps.readOnly) return;
     // After dispose only the answers to saves already sent, and one last flush, still count (the pending save is cleared on acknowledgement).
     if (disposed && event.type !== 'flush' && event.type !== 'acknowledged' && event.type !== 'failed') return;
     apply(step(state, event, machine));
   }
 
-  apply(start(state, deps.now(), machine));
+  if (!deps.readOnly) apply(start(state, deps.now(), machine));
 
   return {
     position: (position) => dispatch({ type: 'position', at: deps.now(), position }),

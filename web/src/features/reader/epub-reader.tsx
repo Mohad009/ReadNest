@@ -48,6 +48,7 @@ import { AppearanceControls, BackToLibrary, BookDetailsButton, ContentsList, Sav
 import { useShownTitle } from './use-shown-title.ts';
 import { readPending } from './save-controller.ts';
 import { describeSave, epubOrdinal, type InitialSave } from './save-machine.ts';
+import { useDemo } from '../demo/demo-mode.tsx';
 import { pageStorage, useFrameSave } from './use-frame-save.ts';
 import { usePreferences } from './use-preferences.ts';
 
@@ -85,7 +86,7 @@ export function EpubReader({
     const epubPending = pending !== null && pending.epub !== undefined ? pending : null;
     return { revision: progress.revision, savedOffset: null, pending: epubPending, start: startOf(book.content_hash, progress.locator, epubPending) };
   });
-  const { save, controllerRef } = useFrameSave({ bookId: book.id, contentHash: book.content_hash, grant: opened.grant, initial });
+  const { save, controllerRef } = useFrameSave({ bookId: book.id, contentHash: book.content_hash, grant: opened.grant, initial, readOnly: useDemo() });
 
   const frameRef = useRef<HTMLIFrameElement>(null);
   const proxyRef = useRef<FrameProxy | null>(null);

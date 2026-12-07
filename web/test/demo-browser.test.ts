@@ -113,14 +113,16 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
   }
 
   // Seed: an ordinary run imports three books and makes a collection, then stops and keeps its data folder for the demo.
-  const seed = await runtime.startRuntime();
-  const dataDir = seed.dataDir;
+  // Everything after Chrome starts is inside the try, so a failed start closes Chrome at once instead of hanging to the timeout.
   const ids = { txt: '', collection: '' };
+  let dataDir = '';
   let epubId = '';
   let pdfId = '';
   let child: ReturnType<typeof spawn> | undefined;
   let exited: Promise<void> = Promise.resolve();
   try {
+    const seed = await runtime.startRuntime();
+    dataDir = seed.dataDir;
     try {
       const signIn = await fetch(`${seed.origin}/launch/${seed.launchToken}`, { redirect: 'manual' });
       const cookie = signIn.headers.get('set-cookie')!.split(';')[0]!;
@@ -157,6 +159,8 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
     const output = lines.join('');
     assert.match(output, /Readnest demo \(read-only\) is listening on port/, output);
     assert.doesNotMatch(output, /launch/i, 'no launch link is printed');
+    for (let i = 0; i < 50 && !lines.join('').includes('Warning: READNEST_DEMO_SCHEME=http'); i += 1) await new Promise((r) => setTimeout(r, 100));
+    assert.match(lines.join(''), /Warning: READNEST_DEMO_SCHEME=http is for tests only/, 'a test-only http demo says so at start (T-0081, N4)');
 
     // The edge header is required: a request without it is refused before anything else.
     assert.equal(await get(port, appHost, '/', {}), 403);
@@ -179,10 +183,10 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
     page.on('pageerror', (e) => problems.push(`pageerror: ${String(e)}`));
     const demoAsks: string[] = [];
     page.on('request', (r) => r.url().includes('/api/demo') && demoAsks.push(r.url()));
-    const refusedSaves: string[] = [];
-    // The refusals the demo means: position saves, the reader closing its grant (stopped early by T-0081), the forced write and /launch/.
+    // The refusals the test causes on purpose: the forced write and /launch/. The reader itself sends no write but the open route
+    // (no position save, no grant close: T-0081, N6), so any other write fails the test through `sentWrites`.
     const allowed: string[] = [];
-    const expectedRefusals = [/^403 PUT .*\/api\/books\/[^/]+\/progress$/, /^403 DELETE .*\/api\/grants\/[^/]+$/, /^403 POST .*\/api\/collections$/, /^404 GET .*\/launch\/A+$/];
+    const expectedRefusals = [/^403 POST .*\/api\/collections$/, /^404 GET .*\/launch\/A+$/];
     // A write is counted when it is sent: a keepalive one (the grant closed as the reader leaves) answers after the page moved on.
     const sentWrites: string[] = [];
     page.on('request', (r) => {
@@ -195,7 +199,6 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
       const line = `${r.status()} ${r.request().method()} ${r.url()}`;
       if (r.status() === 404 && expectedRefusals.some((pattern) => pattern.test(line))) allowed.push(line);
       else if (r.status() >= 400 && !(r.status() === 403 && expectedRefusals.some((pattern) => pattern.test(line)))) problems.push(line);
-      if (r.status() === 403 && r.request().method() !== 'GET' && r.url().includes('/progress')) refusedSaves.push(`${r.request().method()} ${r.url()}`);
     });
     await page.goto(`http://${appHost}/`);
 
@@ -206,6 +209,8 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
     // The banner, with its link, and the book.
     await page.locator('[data-testid="demo-banner"]').waitFor({ state: 'visible', timeout: 20_000 });
     assert.equal(await page.locator('[data-testid="demo-banner"] a').first().getAttribute('href'), 'https://github.com/Mohad009/ReadNest');
+    const bannerText = await page.evaluate(() => document.querySelector<HTMLElement>('[data-testid="demo-banner"]')!.innerText);
+    assert.equal(bannerText.replace(/\s+/g, ' ').trim(), 'Demo: read-only. Download Readnest to use your own books.', 'the banner, in the project\'s spelling (T-0081, N8)');
 
     // No write control shows on any screen: the library, the book menu, details, backup, a collection, the reader.
     const demoShown = await writeControls(page, `http://${appHost}`, ids);
@@ -244,12 +249,10 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
     await page.locator('article').first().waitFor({ state: 'visible', timeout: 20_000 }).catch(async (error: unknown) => {
       throw new Error(`the reader did not show at ${page.url()}: ${await page.evaluate(() => document.body.innerText.slice(0, 400))}\n${problems.join('\n')}\n${String(error)}`);
     });
-    // The reader's own position save is refused by the gate, and the page says nothing about it.
+    // The reader sends no position save at all in the demo (T-0081, N6), however long it is read, and says nothing about saving.
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    for (let i = 0; i < 100 && !refusedSaves.some((entry) => entry.startsWith('PUT ')); i += 1) await new Promise((r) => setTimeout(r, 100));
-    assert.ok(refusedSaves.some((entry) => entry.startsWith('PUT ')), `a position save was sent and refused: ${refusedSaves.join(' | ')}`);
-    await new Promise((r) => setTimeout(r, 500));
-    assert.equal(await page.getByText(/Not saved/i).first().isVisible().catch(() => false), false, 'no save error shown');
+    await new Promise((r) => setTimeout(r, 6500)); // longer than the 5 s save interval
+    assert.equal(await page.getByText(/Not saved|Saving|Saved to this PC/i).first().isVisible().catch(() => false), false, 'no save status shown');
 
     // An EPUB and a PDF open through the content host: the open route is let through (T-0076), and the app and its frame accept
     // each other's messages on the demo's two origins (T-0070). The book's own words in a frame on the content host mean the
@@ -283,12 +286,12 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
     const meant = new Set(allowed.map((line) => line.split(' ').at(-1)));
     const unmeant = failedUrls.filter((url) => !meant.has(url) && new URL(url, 'http://x').pathname !== '/favicon.ico');
     assert.deepEqual(unmeant, [], `refused loads that are not the demo's own refusals (${failedLoads} in all)`);
-    assert.deepEqual(sentWrites, [], 'the demo page sends no write but position saves, grant closes and the open route');
+    assert.deepEqual(sentWrites, [], 'the demo reader sends no write but the open route: no position save, no grant close');
     assert.deepEqual(demoAsks, [], 'the page never asks /api/demo');
   } finally {
     await browser.close();
     child?.kill();
     await exited;
-    runtime.removeDir(dataDir);
+    if (dataDir !== '') runtime.removeDir(dataDir);
   }
 });

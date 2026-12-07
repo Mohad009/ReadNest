@@ -41,6 +41,7 @@ import { BackToLibrary, BookDetailsButton, ContentsList, SaveFailureBar, SaveSta
 import { useShownTitle } from './use-shown-title.ts';
 import { readPending } from './save-controller.ts';
 import { describeSave, pdfOrdinal, type InitialSave } from './save-machine.ts';
+import { useDemo } from '../demo/demo-mode.tsx';
 import { pageStorage, useFrameSave } from './use-frame-save.ts';
 
 /** The note an image-only PDF shows (DES-0002, Behaviour 5); its text is one the acceptance tests look for. */
@@ -75,7 +76,7 @@ export function PdfReader({
     const pdfPending = pending !== null && pending.pdf !== undefined ? pending : null;
     return { revision: progress.revision, savedOffset: null, pending: pdfPending, start: pdfStartOf(book.content_hash, progress.locator, pdfPending) };
   });
-  const { save, controllerRef } = useFrameSave({ bookId: book.id, contentHash: book.content_hash, grant: opened.grant, initial });
+  const { save, controllerRef } = useFrameSave({ bookId: book.id, contentHash: book.content_hash, grant: opened.grant, initial, readOnly: useDemo() });
 
   const frameRef = useRef<HTMLIFrameElement>(null);
   const proxyRef = useRef<FrameProxy | null>(null);

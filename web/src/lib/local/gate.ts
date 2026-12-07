@@ -81,6 +81,11 @@ export const STATIC_PREFIX = '/_next/static/';
  * (DES-0002, rule 1): they exist for the content host.
  */
 export function reachesContentRoute(pathname: string): boolean {
+  return resolvedSegments(pathname)[0]?.toLowerCase() === 'r';
+}
+
+/** The segments a path names once decoded and with empty, `.` and `..` segments resolved, as a server that normalises it would. */
+function resolvedSegments(pathname: string): string[] {
   const parts: string[] = [];
   for (const segment of pathname.split('/')) {
     let decoded = segment;
@@ -93,7 +98,7 @@ export function reachesContentRoute(pathname: string): boolean {
     if (decoded === '..') parts.pop();
     else parts.push(decoded);
   }
-  return parts[0]?.toLowerCase() === 'r';
+  return parts;
 }
 
 /** True for a decoded segment that is, or contains, something a path must never name: `.`, `..`, a slash, a backslash or NUL. */
@@ -121,20 +126,19 @@ function decideContent(request: GateRequest, method: string, pathname: string | 
   return refused;
 }
 
-/** Where a new demo visitor goes back to: the page asked for, if it is a plain absolute path on this host; otherwise `/`. */
-function demoLocation(pathname: string): string {
-  return pathname.startsWith('//') || /[\\\u0000-\u001f]/.test(pathname) ? '/' : pathname;
+/**
+ * Where a new demo visitor goes back to: the page asked for with its query (T-0081, N1), if it is a plain absolute path on this
+ * host; otherwise `/`. A query with a control character is dropped, the path kept.
+ */
+function demoLocation(pathname: string, url: string): string {
+  if (pathname.startsWith('//') || /[\\\u0000-\u001f\u007f]/.test(pathname)) return '/';
+  const rest = url.slice(pathname.length);
+  const query = rest.startsWith('?') ? rest.split('#')[0] ?? '' : '';
+  return query.length > 1 && !/[\u0000-\u001f\u007f\s]/.test(query) ? pathname + query : pathname;
 }
 
-/** The first segment of a path, percent-decoded where it can be and in lower case. */
-function firstSegment(pathname: string): string {
-  const segment = pathname.split('/')[1] ?? '';
-  try {
-    return decodeURIComponent(segment).toLowerCase();
-  } catch {
-    return segment.toLowerCase();
-  }
-}
+/** The first segment a path names, decoded, with dot and empty segments resolved, in lower case (T-0080). */
+const firstSegment = (pathname: string): string => resolvedSegments(pathname)[0]?.toLowerCase() ?? '';
 
 /** `POST /api/books/<uuid>/open`, the demo's only allowed change (T-0076). The UUID is checked again by the route. */
 const DEMO_OPEN_PATH = /^\/api\/books\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/open$/i;
@@ -171,7 +175,7 @@ function decideDemoGate(request: GateRequest, demo: DemoSettings): GateDecision 
   const first = firstSegment(pathname);
   if (first === 'launch' || first.startsWith('__control')) return { kind: 'refuse', status: 404, code: 'not_found', json: true };
   if (!request.hasSession()) {
-    if (method === 'GET' && !isApiPath(pathname)) return { kind: 'demo-session', location: demoLocation(pathname) };
+    if (method === 'GET' && !isApiPath(pathname)) return { kind: 'demo-session', location: demoLocation(pathname, request.url ?? pathname) };
     return { kind: 'refuse', status: 401, code: 'session_expired', json: isApiPath(pathname) };
   }
   if (isApiPath(pathname) && hasDotSegment(pathname)) return { kind: 'refuse', status: 400, code: 'invalid_request', json: true };

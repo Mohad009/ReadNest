@@ -40,6 +40,7 @@ import { SearchPanelBody } from '../search/search-panel.tsx';
 import { createTxtSearch } from '../search/txt-search.ts';
 import { useSearch } from '../search/use-search.ts';
 import { txtRangeOver } from './txt-highlights.ts';
+import { useDemo } from '../demo/demo-mode.tsx';
 
 type Loaded = { book: BookDetail<BookProgress>; text: string; restoreOffset: number; initial: InitialSave };
 type FrameLoaded = { book: BookDetail<BookProgress>; opened: OpenedBook; progress: ProgressRecord<ReadingLocator> };
@@ -156,6 +157,7 @@ export function ReaderPage({ bookId }: { bookId: string }) {
 
 function ReaderView({ book, text, restoreOffset, initial }: Loaded) {
   const paragraphs = useMemo(() => splitParagraphs(text), [text]);
+  const demo = useDemo();
   const [save, setSave] = useState<SaveState>(() => initialState(initial));
   const [percent, setPercent] = useState(() => percentRead(restoreOffset, text.length));
   const articleRef = useRef<HTMLElement>(null);
@@ -317,6 +319,7 @@ function ReaderView({ book, text, restoreOffset, initial }: Loaded) {
         newOperationId: () => crypto.randomUUID(),
         put: (request, options) => api.putProgress(book.id, request, options),
         onChange: setSave,
+        readOnly: demo,
       },
       initial,
     );
@@ -376,7 +379,7 @@ function ReaderView({ book, text, restoreOffset, initial }: Loaded) {
       controller.dispose();
       controllerRef.current = null;
     };
-  }, [book.id, book.content_hash, initial, paragraphs, text, lineY]);
+  }, [book.id, book.content_hash, initial, paragraphs, text, lineY, demo]);
 
   const view = describeSave(save, { runtimeStopped: RUNTIME_STOPPED_MESSAGE, sessionExpired: sessionExpiredMessage() });
   const failing = view.tone === 'danger';
