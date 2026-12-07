@@ -11,7 +11,7 @@ import { SESSION_TTL_SECONDS, createAuthStore, newToken, secretsMatch, type Auth
 import { createContentServer, enforceContentHeaders, isBuildAsset, setContentHeaders, setFrameAncestor, type ContentServer } from './content.ts';
 import { assertUsableDataFolder } from './data-folder.ts';
 import { openDatabase, type DatabaseSync } from './database.ts';
-import { DEMO_EDGE_HEADER, DEMO_PAGE_HEADER, DemoConfigError, readDemoSettings, type DemoSettings } from './demo.ts';
+import { DEMO_CLIENT_ADDRESS_HEADER, DEMO_EDGE_HEADER, DEMO_PAGE_HEADER, DemoConfigError, createNewSessionLimiter, demoClientAddress, readDemoSettings, type DemoSettings, type NewSessionLimiter } from './demo.ts';
 import { decideGate, sessionCookieValues } from './gate.ts';
 import { createReadGrants } from './grants.ts';
 import { createImportService, type ImportOptions } from './imports.ts';
@@ -26,7 +26,7 @@ import { createExportService } from './exports.ts';
 import { createLibrary } from './library.ts';
 import { acquireOwnerLock, clearStaleOwnerLock, type OwnerLock } from './lock.ts';
 import { migrateLibrary } from './migration-copies.ts';
-import { DEMO_SESSION_EXPIRED_PAGE, LAUNCH_REFUSED_PAGE, SESSION_EXPIRED_PAGE, sendApiData, sendApiError, sendPage, sendRedirect, sendText } from './pages.ts';
+import { DEMO_SESSION_EXPIRED_PAGE, DEMO_TOO_MANY_SESSIONS_PAGE, LAUNCH_REFUSED_PAGE, SESSION_EXPIRED_PAGE, sendApiData, sendApiError, sendPage, sendRedirect, sendText } from './pages.ts';
 import { prepareDataRoot, resolveDataRoot, storagePath } from './paths.ts';
 import { createPreparedFacts } from './prepared.ts';
 import { createProgressService } from './progress.ts';
@@ -166,6 +166,8 @@ type Parts = {
   staticDir: string | null;
   backups: BackupService;
   demo: DemoSettings | null;
+  /** Demo mode: new sessions per visitor address (owner, 7 December 2026). */
+  newSessions: NewSessionLimiter | null;
 };
 
 const firstHeader = (value: string | string[] | undefined): string | undefined => (Array.isArray(value) ? value[0] : value);
@@ -193,6 +195,9 @@ function failed(res: ServerResponse, error: unknown): void {
 }
 
 /** `expectContinue`: the client sent Expect: 100-continue, so it is told to send its body only when the gate lets the request through. */
+/** Said once per process: a demo request without the visitor's address means Cloudflare is not in front, or not as expected. */
+let warnedNoAddress = false;
+
 function handleRequest(parts: Parts, req: IncomingMessage, res: ServerResponse, expectContinue = false): void {
   const method = req.method ?? 'GET';
   const head = method === 'HEAD';
@@ -215,7 +220,20 @@ function handleRequest(parts: Parts, req: IncomingMessage, res: ServerResponse, 
       return;
     }
     case 'demo-session': {
-      // Nobody launches a demo, so a visitor's first request for `/` opens a short session and comes straight back.
+      // Nobody launches a demo, so a visitor's first request for `/` opens a short session and comes straight back. One address
+      // may open only so many a minute, so a client past Cloudflare's challenge cannot push every other visitor's session out by
+      // dropping its cookie (the cap of DEMO_MAX_SESSIONS drops the least recently used). Requests without a usable address share
+      // one count (fail safe).
+      const address = demoClientAddress(req.headers[DEMO_CLIENT_ADDRESS_HEADER]);
+      if (address === '' && !warnedNoAddress) {
+        warnedNoAddress = true;
+        console.error(`Warning: a demo request came without a usable ${DEMO_CLIENT_ADDRESS_HEADER} header; such requests share one limit on new sessions. Is Cloudflare in front?`);
+      }
+      if (parts.newSessions !== null && !parts.newSessions.allow(address)) {
+        res.setHeader('Retry-After', '60');
+        sendPage(res, 429, DEMO_TOO_MANY_SESSIONS_PAGE, head);
+        return;
+      }
       const session = parts.auth.issueDemoSession(DEMO_SESSION_TTL_SECONDS * 1000, DEMO_MAX_SESSIONS);
       sendRedirect(res, decision.location, { 'Set-Cookie': sessionCookie(session, parts.demo) });
       return;
@@ -457,7 +475,7 @@ export async function startRuntime(options: RuntimeOptions): Promise<Runtime> {
     uninstallServices = installServices(services);
 
     const controlSecret = newToken();
-    const parts: Parts = { auth, controlSecret, origin: '', port: 0, getApp: () => app, content: createContentServer({ db, dataRoot, grants, port: () => parts.port }), staticDir: options.staticDir ? path.resolve(options.staticDir) : null, backups, demo };
+    const parts: Parts = { auth, controlSecret, origin: '', port: 0, getApp: () => app, content: createContentServer({ db, dataRoot, grants, port: () => parts.port }), staticDir: options.staticDir ? path.resolve(options.staticDir) : null, backups, demo, newSessions: demo ? createNewSessionLimiter() : null };
     server = http.createServer((req, res) => {
       try {
         handleRequest(parts, req, res);

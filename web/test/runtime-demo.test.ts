@@ -71,6 +71,31 @@ test('demo runtime: edge secret and hosts are enforced; / gives a short Secure s
   });
 });
 
+test('demo runtime: one address opens at most 20 new sessions a minute; another address still can; no address shares one count', async () => {
+  await withDemo(async (runtime) => {
+    const port = runtime.port;
+    const visit = (address?: string) =>
+      send({ port, host: DEMO.appHost, path: '/', headers: address === undefined ? EDGE : { ...EDGE, 'cf-connecting-ip': address } });
+    for (let i = 0; i < 20; i += 1) assert.equal((await visit('203.0.113.9')).status, 303, `visit ${i + 1}`);
+    const refused = await visit('203.0.113.9');
+    assert.equal(refused.status, 429);
+    assert.equal(refused.headers['retry-after'], '60');
+    assert.equal(refused.headers['set-cookie'], undefined, 'no session is made');
+    assert.match(refused.text, /Too many new visits/);
+    assert.equal((await visit('198.51.100.4')).status, 303, 'another visitor is not affected');
+    // A visitor with a session is not counted: the limit is on new sessions only.
+    const first = await visit('198.51.100.5');
+    const cookie = sessionPair(first)!;
+    for (let i = 0; i < 25; i += 1) {
+      const page = await send({ port, host: DEMO.appHost, path: '/', cookie, headers: { ...EDGE, 'cf-connecting-ip': '198.51.100.5' } });
+      assert.equal(page.status, 200);
+    }
+    for (let i = 0; i < 20; i += 1) assert.equal((await visit()).status, 303, `no address ${i + 1}`);
+    assert.equal((await visit()).status, 429, 'requests without the header are limited together (fail safe)');
+    assert.equal((await visit('not-an-ip')).status, 429, 'an odd value counts with them');
+  });
+});
+
 test('T-0068: a repeated edge header is refused, whatever its values (an edge rule that adds instead of sets)', async () => {
   await withDemo(async (runtime) => {
     const port = runtime.port;

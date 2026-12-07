@@ -132,6 +132,11 @@ export const DEMO_SESSION_EXPIRED_PAGE = page('Readnest demo: session ended', 'Y
   'Demo sessions end after a while without reading. <a href="/">Open the demo again</a> or reload the page to keep reading.',
 ]);
 
+export const DEMO_TOO_MANY_SESSIONS_PAGE = page('Readnest demo: please wait', 'Too many new visits at once', [
+  'The demo has just opened many visits from your address. Wait a minute, then <a href="/">open the demo again</a>.',
+  'If this keeps happening, your browser may be refusing cookies: the demo needs one to keep your visit.',
+]);
+
 export const LAUNCH_REFUSED_PAGE = page('Readnest: launch link not accepted', 'This launch link cannot be used', [
   'Launch links work once and expire after 10 minutes, so this one was already used, has expired, or is not a link Readnest issued.',
   'To get a new one, open a terminal in the <code>web</code> folder and run <code>npm run open</code>. You do not need to restart Readnest.',

@@ -38,3 +38,62 @@ export function readDemoSettings(env: Record<string, string | undefined>): DemoS
   }
   return { appHost, contentHost, edgeSecret, scheme };
 }
+
+/** The header Cloudflare sets to the visitor's address on every request it forwards (it replaces any value a client sent). */
+export const DEMO_CLIENT_ADDRESS_HEADER = 'cf-connecting-ip';
+/** New demo sessions one address may open in a minute (owner, 7 December 2026: a client past the challenge must not evict everyone). */
+export const DEMO_NEW_SESSIONS_PER_ADDRESS = 20;
+export const DEMO_NEW_SESSION_WINDOW_MS = 60_000;
+/** Addresses remembered at once; past this the oldest windows are forgotten first. */
+export const DEMO_ADDRESSES_TRACKED = 10_000;
+
+/**
+ * The address a demo request counts against: the `cf-connecting-ip` value when it is one plain IPv4 or IPv6 address, else `''`.
+ * Every demo request comes through Cloudflare, so the header can be trusted; when it is missing or odd (a repeated header, a
+ * request that did not come through Cloudflare), all such requests share the one `''` bucket, so they are limited together
+ * rather than not at all (fail safe).
+ */
+export function demoClientAddress(value: string | string[] | undefined): string {
+  const text = (Array.isArray(value) ? value[0] : value)?.trim() ?? '';
+  return text.length <= 45 && /^[0-9a-fA-F.:]+$/.test(text) ? text.toLowerCase() : '';
+}
+
+export type NewSessionLimiter = {
+  /** True if `address` may open one more demo session now; counts it. */
+  allow(address: string): boolean;
+  /** Addresses remembered (for tests). */
+  size(): number;
+};
+
+/** A fixed-window count of new demo sessions per address, bounded in memory. */
+export function createNewSessionLimiter({
+  perWindow = DEMO_NEW_SESSIONS_PER_ADDRESS,
+  windowMs = DEMO_NEW_SESSION_WINDOW_MS,
+  maxTracked = DEMO_ADDRESSES_TRACKED,
+  now = () => Date.now(),
+}: { perWindow?: number; windowMs?: number; maxTracked?: number; now?: () => number } = {}): NewSessionLimiter {
+  const windows = new Map<string, { start: number; count: number }>();
+  return {
+    allow(address) {
+      const at = now();
+      const current = windows.get(address);
+      if (current !== undefined && at - current.start < windowMs) {
+        if (current.count >= perWindow) return false;
+        current.count += 1;
+        return true;
+      }
+      windows.delete(address);
+      if (windows.size >= maxTracked) {
+        for (const [key, window] of windows) if (at - window.start >= windowMs) windows.delete(key);
+        // Still full: forget the oldest windows (a Map keeps insertion order, and a new window is always inserted last).
+        for (const key of windows.keys()) {
+          if (windows.size < maxTracked) break;
+          windows.delete(key);
+        }
+      }
+      windows.set(address, { start: at, count: 1 });
+      return true;
+    },
+    size: () => windows.size,
+  };
+}
