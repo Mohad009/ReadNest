@@ -196,8 +196,12 @@ async function offlineJourney(channel) {
     context.on('page', watchSockets);
     const page = await context.newPage();
     watchSockets(page);
+    // The library asks for its books from the page's own code, so once that request is answered the page is running and the file
+    // input's change handler is attached. Choosing files before that loses them (M-0007 gate: an intermittent 3-minute timeout here).
+    const libraryAsked = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/books' && r.request().method() === 'GET', { timeout: 30_000 });
     await page.goto(`${rt.origin}/launch/${rt.launchToken}`);
     await page.waitForURL(`${rt.origin}/`);
+    await libraryAsked;
     const session = (await context.cookies(`${rt.origin}/`)).find((c) => c.name === 'readnest_session');
     assert.ok(session, 'the browser holds the session cookie');
     const cookie = `readnest_session=${session.value}`;
