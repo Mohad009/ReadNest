@@ -110,6 +110,18 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
     const menuText = await page.evaluate(() => document.querySelector<HTMLElement>('[role="menu"]')!.innerText);
     for (const word of ['Favorite', 'Reading', 'Finished', 'Export notes']) assert.ok(!menuText.includes(word), `menu has no "${word}": ${menuText}`);
     assert.ok(menuText.includes('Details'));
+    // Arrow keys move through the items that are drawn and never stop on a hidden one (T-0074).
+    const walked = await page.evaluate(async () => {
+      const seen: string[] = [];
+      const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
+      for (let i = 0; i < 5; i += 1) {
+        seen.push((document.activeElement as HTMLElement | null)?.textContent?.trim() ?? '');
+        menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      return seen;
+    });
+    assert.deepEqual(walked.slice(0, 3), ['Details', 'Download original', 'Details'], `ArrowDown cycles the two drawn items: ${walked.join(' | ')}`);
 
     // Forced writes are refused by the gate.
     const refused = await page.evaluate(async () => {

@@ -49,7 +49,8 @@ export function BookMenu({ book, collections, actions, className }: { book: Libr
   const isMember = (collectionId: string): boolean => mine.members[collectionId] ?? book.collection_ids.includes(collectionId);
   const remember = (change: Partial<Omit<Chosen, 'book'>>): void => setChosen({ ...mine, ...change, members: { ...mine.members, ...change.members } });
 
-  const items = (): HTMLElement[] => [...(panel.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])];
+  // Items that are not drawn (the write actions in the read-only demo) cannot take focus, so arrow keys skip them.
+  const items = (): HTMLElement[] => [...(panel.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])].filter((item) => item.getClientRects().length > 0);
 
   // The first item takes focus when the menu opens.
   useEffect(() => {
