@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { api } from '../api/client.ts';
 import { createSaveController, type SaveController } from './save-controller.ts';
-import { initialState, type InitialSave, type SaveState } from './save-machine.ts';
+import { initialState, readOnlyInitial, type InitialSave, type SaveState } from './save-machine.ts';
 
 export function pageStorage(): Storage | null {
   try {
@@ -30,7 +30,7 @@ export function useFrameSave({
   /** The hosted demo (T-0081, N6): no save is sent and the grant is not closed (the demo refuses both; the grant ends with its session). */
   readOnly?: boolean;
 }): { save: SaveState; controllerRef: RefObject<SaveController | null> } {
-  const [save, setSave] = useState<SaveState>(() => initialState(initial));
+  const [save, setSave] = useState<SaveState>(() => initialState(readOnly ? readOnlyInitial(initial) : initial));
   const controllerRef = useRef<SaveController | null>(null);
 
   useEffect(() => {

@@ -231,5 +231,12 @@ test('T-0081: a read-only controller (the hosted demo) keeps and sends nothing, 
   await r.settle();
   assert.equal(r.calls.length, 0, 'no save is sent, not even the pending one');
   assert.equal(storage.items.size, 0, 'nothing is kept in sessionStorage');
+  assert.equal(r.controller.state().status, 'idle', 'a pending save from an earlier page is not shown as "Saving…" (T-0081 review)');
+  r.controller.dispose();
+});
+
+test('T-0081 review: a read-only controller starts idle even when the book has a saved position', () => {
+  const r = rig({ revision: 3, savedOffset: 10, pending: null }, new MemoryStorage(), true);
+  assert.equal(r.controller.state().status, 'idle', 'no "Saved to this PC" in a reader that saves nothing');
   r.controller.dispose();
 });

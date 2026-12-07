@@ -123,6 +123,12 @@ export type InitialSave = {
   pending: PendingSave | null;
 };
 
+/**
+ * Where a read-only reader (the hosted demo) starts (T-0081 review): nothing pending and nothing saved, so the status is idle
+ * and no "Saving…" or "Saved to this PC" stays on screen from a save it will never make.
+ */
+export const readOnlyInitial = (initial: InitialSave): InitialSave => ({ ...initial, revision: 0, pending: null });
+
 export function initialState(initial: InitialSave): SaveState {
   return {
     revision: initial.revision,

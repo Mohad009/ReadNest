@@ -34,7 +34,7 @@ import { useShownTitle } from './use-shown-title.ts';
 import { measureReadingOffset, scrollToOffset } from './reader-dom.ts';
 import { ReaderText } from './reader-text.tsx';
 import { createSaveController, readPending, type SaveController } from './save-controller.ts';
-import { describeSave, initialState, type InitialSave, type SaveState } from './save-machine.ts';
+import { describeSave, initialState, readOnlyInitial, type InitialSave, type SaveState } from './save-machine.ts';
 import { usePreferences } from './use-preferences.ts';
 import { SearchPanelBody } from '../search/search-panel.tsx';
 import { createTxtSearch } from '../search/txt-search.ts';
@@ -158,7 +158,7 @@ export function ReaderPage({ bookId }: { bookId: string }) {
 function ReaderView({ book, text, restoreOffset, initial }: Loaded) {
   const paragraphs = useMemo(() => splitParagraphs(text), [text]);
   const demo = useDemo();
-  const [save, setSave] = useState<SaveState>(() => initialState(initial));
+  const [save, setSave] = useState<SaveState>(() => initialState(demo ? readOnlyInitial(initial) : initial));
   const [percent, setPercent] = useState(() => percentRead(restoreOffset, text.length));
   const articleRef = useRef<HTMLElement>(null);
   const headerRef = useRef<HTMLElement>(null);

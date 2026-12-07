@@ -6,6 +6,7 @@ import { isBookGone } from '../api/gone-books.ts';
 import type { SaveFailure } from './save-machine.ts';
 import {
   initialState,
+  readOnlyInitial,
   start,
   step,
   type EpubPlace,
@@ -140,7 +141,7 @@ export function locatorOf(save: PendingSave, contentVersion: string): ReadingLoc
 
 export function createSaveController(deps: ControllerDeps, initial: InitialSave): SaveController {
   const machine = { newOperationId: deps.newOperationId };
-  let state = initialState(initial);
+  let state = initialState(deps.readOnly ? readOnlyInitial(initial) : initial);
   let timer: unknown = null;
   let disposed = false;
 
