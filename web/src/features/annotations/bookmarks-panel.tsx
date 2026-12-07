@@ -80,7 +80,7 @@ function Entry({ item, bookmarks, onGoTo }: { item: BookmarkItem; bookmarks: Boo
               Choose
             </button>
           ) : (
-            <>
+            <span data-write className="contents">
               <button
                 type="button"
                 className={linkButton}
@@ -104,7 +104,7 @@ function Entry({ item, bookmarks, onGoTo }: { item: BookmarkItem; bookmarks: Boo
               >
                 Delete
               </button>
-            </>
+            </span>
           )}
         </div>
       )}

@@ -396,7 +396,9 @@ function ReaderView({ book, text, restoreOffset, initial }: Loaded) {
               <ToolButton label="Search" icon={<SearchIcon />} pressed={panel === 'search'} onClick={() => (panel === 'search' ? closeSearch() : setPanel('search'))} />
             </div>
           ) : null}
-          <ToolButton label="Bookmark this place" icon={<BookmarkPlusIcon />} onClick={bookmarkHere} />
+          <span data-write className="contents">
+            <ToolButton label="Bookmark this place" icon={<BookmarkPlusIcon />} onClick={bookmarkHere} />
+          </span>
           <div ref={bookmarksButton} className="contents">
             <ToolButton label="Bookmarks" icon={<BookmarkIcon />} pressed={panel === 'bookmarks'} onClick={() => setPanel(panel === 'bookmarks' ? null : 'bookmarks')} />
           </div>
@@ -440,8 +442,10 @@ function ReaderView({ book, text, restoreOffset, initial }: Loaded) {
           <NotesPanelBody annotations={annotations} unresolved={highlights.unresolved} onGoTo={goToHighlight} onEditNote={(item) => controls.editNote(item.key)} />
         </SidePanel>
       ) : null}
-      <BookmarkNoticeBar bookmarks={bookmarks} />
-      <BookmarkDialogs bookmarks={bookmarks} />
+      <div data-write className="contents">
+        <BookmarkNoticeBar bookmarks={bookmarks} />
+        <BookmarkDialogs bookmarks={bookmarks} />
+      </div>
 
       {/* From 1024 px the panel sits beside the text: the column moves aside rather than under it (its width, so its lines, stay). */}
       <main className={`pb-24 pt-10 ${panel !== null ? 'lg:pe-[300px]' : ''}`}>
@@ -450,7 +454,9 @@ function ReaderView({ book, text, restoreOffset, initial }: Loaded) {
       {/* Room under the text while the Needs attention bar shows (it stands over the bottom of the page), nothing otherwise. */}
       <div aria-hidden="true" style={{ height: controls.room }} />
       {/* After the text, so that Tab from a selection made with the keyboard reaches the highlight bar (Behaviour 10). */}
-      {controls.element}
+      <div data-write className="contents">
+        {controls.element}
+      </div>
 
       <footer className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background text-text">
         <div className="flex h-10 items-center gap-3 px-4">

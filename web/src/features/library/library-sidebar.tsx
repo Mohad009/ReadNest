@@ -170,14 +170,14 @@ export function LibrarySidebar({
                 })}
               </ul>
             )}
-            <div className="mt-3 px-1">
+            <div data-write className="mt-3 px-1">
               <button type="button" className={`${buttonClass.secondary} w-full`} onClick={onNewCollection}>
                 <PlusIcon />
                 New collection
               </button>
             </div>
           </nav>
-          <div className="mt-6 border-t border-border px-1 pt-3">
+          <div data-write className="mt-6 border-t border-border px-1 pt-3">
             <Link href="/backup" className={linkClass(false)}>
               <ArchiveIcon />
               Backup and restore

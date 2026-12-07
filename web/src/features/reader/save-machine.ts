@@ -277,6 +277,8 @@ export function describeSave(state: SaveState, messages: { runtimeStopped: strin
       return { label: 'Saved to this PC', detail: null, tone: 'success' };
     case 'retrying': {
       const problem = state.problem;
+      // The read-only demo refuses every position save; that is not a fault the visitor can mend, so nothing is shown (T-0067).
+      if (problem !== null && problem.kind === 'error' && problem.code === 'demo_read_only') return { label: null, detail: null, tone: 'neutral' };
       let detail: string;
       if (problem === null) detail = 'Trying again shortly.';
       else if (problem.kind === 'session_expired') detail = messages.sessionExpired;

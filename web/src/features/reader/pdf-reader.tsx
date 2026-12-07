@@ -253,7 +253,9 @@ export function PdfReader({
               }}
             />
           </div>
-          <ToolButton label="Bookmark this place" icon={<BookmarkPlusIcon />} unavailable={!ready} onClick={bookmarkHere} />
+          <span data-write className="contents">
+            <ToolButton label="Bookmark this place" icon={<BookmarkPlusIcon />} unavailable={!ready} onClick={bookmarkHere} />
+          </span>
           <div ref={bookmarksButton} className="contents">
             <ToolButton
               label="Bookmarks"
@@ -349,8 +351,12 @@ export function PdfReader({
           <PdfNotesNotice />
         </SidePanel>
       ) : null}
-      <BookmarkNoticeBar bookmarks={bookmarks} />
-      <BookmarkDialogs bookmarks={bookmarks} />
+      <div data-write className="contents">
+        <BookmarkNoticeBar bookmarks={bookmarks} />
+      </div>
+      <div data-write className="contents">
+        <BookmarkDialogs bookmarks={bookmarks} />
+      </div>
 
       <main className="relative min-h-0 flex-1 bg-surface-muted">
         {/* allow-scripts with allow-same-origin: the console's sandbox warning is expected, see the note in epub-reader.tsx. */}

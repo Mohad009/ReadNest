@@ -7,6 +7,7 @@
 // and come back to: the jobs go on, and the page finds them again (use-archive-jobs.ts).
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { useDemo } from '../demo/demo-mode.tsx';
 import { buttonClass } from '../../components/button.tsx';
 import { ArrowLeftIcon, DownloadIcon, RefreshIcon, UploadIcon } from '../../components/icons.tsx';
 import { Notice } from '../../components/notice.tsx';
@@ -220,6 +221,7 @@ function RestorePart({ jobs, otherBusy }: { jobs: ArchiveJobsHandle; otherBusy: 
 }
 
 export function BackupPage() {
+  const demo = useDemo();
   const jobs = useArchiveJobs();
   useEffect(() => {
     document.title = 'Backup and restore — Readnest';
@@ -227,6 +229,18 @@ export function BackupPage() {
 
   const backupBusy = jobs.backup !== null && (jobs.backup.state === 'queued' || jobs.backup.state === 'running');
   const restoreBusy = jobs.uploading !== null || (jobs.restore !== null && ['validating', 'preparing', 'staged', 'replacing'].includes(jobs.restore.state));
+
+  if (demo) {
+    return (
+      <div className="min-h-screen bg-background p-8 text-text">
+        <h1 className="font-serif text-2xl font-semibold">Backup and restore</h1>
+        <p className="mt-2 text-base text-text-muted">Not available in the read-only demo.</p>
+        <Link href="/" className={`${buttonClass.secondary} mt-4`}>
+          Back to the library
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background text-text">

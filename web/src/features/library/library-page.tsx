@@ -32,6 +32,7 @@ import type { LibraryBook } from './format.ts';
 import { useCollections } from './use-collections.ts';
 import { useDeletions } from './use-deletions.ts';
 import { useImports } from './use-imports.ts';
+import { useDemo } from '../demo/demo-mode.tsx';
 import { useLibraryPreferences, type SaveState } from './use-library-preferences.ts';
 import type { SaverView } from './book-changes.ts';
 import { useShelf, type Shelf } from './use-shelf.ts';
@@ -135,6 +136,8 @@ function ShelfSkeleton() {
 
 /** Saving…, Saved to this PC, or Needs attention with Retry (DESIGN.md, Components and behavior). */
 function SaveStatus({ state, retry }: { state: SaveState; retry: () => void }) {
+  // The demo refuses every save, and the layout still changes on the page: there is nothing to report or retry.
+  if (useDemo()) return null;
   return (
     <p role="status" className="text-sm text-text-muted">
       {state === 'saving' ? 'Saving…' : null}
@@ -341,7 +344,8 @@ export function LibraryPage() {
   }, []);
 
   // Files dragged over the page.
-  const dragged = useFileDrop(imports.add);
+  const demo = useDemo();
+  const dragged = useFileDrop(demo ? () => undefined : imports.add) && !demo;
 
   const onPicked = (event: ChangeEvent<HTMLInputElement>): void => {
     const files = Array.from(event.target.files ?? []);
@@ -352,7 +356,7 @@ export function LibraryPage() {
   const books = shown.books;
   const filtered = filtersActive(screen);
   const addBooks = (
-    <button type="button" className={buttonClass.primary} aria-describedby="import-limits" onClick={() => picker.current?.click()}>
+    <button type="button" data-write className={buttonClass.primary} aria-describedby="import-limits" onClick={() => picker.current?.click()}>
       <PlusIcon />
       Add books
     </button>
@@ -414,7 +418,7 @@ export function LibraryPage() {
           </div>
           <p className="hidden text-base font-medium text-text-muted lg:block">A quieter place to read</p>
           {addBooks}
-          <input ref={picker} type="file" multiple accept={IMPORT_ACCEPT} className="sr-only" tabIndex={-1} aria-label="Choose books to add" onChange={onPicked} />
+          <input ref={picker} data-write type="file" multiple accept={IMPORT_ACCEPT} className="sr-only" tabIndex={-1} aria-label="Choose books to add" onChange={onPicked} />
         </header>
 
         <main className="mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-8">
@@ -439,7 +443,7 @@ export function LibraryPage() {
               {deletedStatus(justDeleted)}
             </p>
           )}
-          <p id="import-limits" className="mt-1 text-sm text-text-muted">
+          <p id="import-limits" data-write className="mt-1 text-sm text-text-muted">
             Import limits: {IMPORT_LIMITS}
           </p>
 

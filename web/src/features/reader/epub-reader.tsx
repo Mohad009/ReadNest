@@ -385,7 +385,9 @@ export function EpubReader({
             <div ref={appearanceButton} className="contents">
               <ToolButton wideLabels label="Appearance" icon={<TextSizeIcon />} pressed={panel === 'appearance'} onClick={() => setPanel(panel === 'appearance' ? null : 'appearance')} />
             </div>
-            <ToolButton wideLabels label="Bookmark this place" icon={<BookmarkPlusIcon />} unavailable={phase !== 'ready' || position === null} onClick={bookmarkHere} />
+            <span data-write className="contents">
+              <ToolButton wideLabels label="Bookmark this place" icon={<BookmarkPlusIcon />} unavailable={phase !== 'ready' || position === null} onClick={bookmarkHere} />
+            </span>
             <div ref={bookmarksButton} className="contents">
               <ToolButton wideLabels label="Bookmarks" icon={<BookmarkIcon />} pressed={panel === 'bookmarks'} onClick={() => setPanel(panel === 'bookmarks' ? null : 'bookmarks')} />
             </div>
@@ -432,8 +434,12 @@ export function EpubReader({
           <NotesPanelBody annotations={annotations} unresolved={unresolved} onGoTo={goToHighlight} onEditNote={(item) => controls.editNote(item.key)} />
         </SidePanel>
       ) : null}
-      <BookmarkNoticeBar bookmarks={bookmarks} />
-      <BookmarkDialogs bookmarks={bookmarks} />
+      <div data-write className="contents">
+        <BookmarkNoticeBar bookmarks={bookmarks} />
+      </div>
+      <div data-write className="contents">
+        <BookmarkDialogs bookmarks={bookmarks} />
+      </div>
       {note === null ? null : <FootnoteDialog text={note} onClose={closeNote} returnTo={() => frameRef.current} />}
 
       <main className="relative min-h-0 flex-1" style={{ backgroundColor: appearance.colours.canvas }}>
@@ -459,7 +465,9 @@ export function EpubReader({
 
       {/* The room the Needs attention bar takes while it shows (it stands over the bottom of the page), nothing otherwise. */}
       <div aria-hidden="true" className="shrink-0" style={{ height: controls.room }} />
-      {controls.element}
+      <div data-write className="contents">
+        {controls.element}
+      </div>
 
       <footer className="relative z-10 shrink-0 border-t border-border bg-background">
         <div className="flex h-10 items-center gap-3 px-4">

@@ -66,7 +66,7 @@ function Entry({ item, annotations, found, onGoTo, onEditNote }: { item: Annotat
           <span>{state.text}</span>
         </p>
       )}
-      <div className="mt-2 flex flex-wrap gap-2">
+      <div data-write className="mt-2 flex flex-wrap gap-2">
         {attention ? (
           <>
             <button type="button" className={link} onClick={() => controller.retry(item.key)}>

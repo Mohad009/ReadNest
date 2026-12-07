@@ -134,9 +134,9 @@ export function parsePort(value: string | undefined): number {
 }
 
 /** Demo cookies are Lax, not Strict: a visitor arriving from the README link would otherwise lose the cookie on the redirect back. */
-function sessionCookie(token: string, demo = false): string {
+function sessionCookie(token: string, demo = false, secure = true): string {
   return demo
-    ? `${SESSION_COOKIE_NAME}=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${DEMO_SESSION_TTL_SECONDS}`
+    ? `${SESSION_COOKIE_NAME}=${token}; HttpOnly;${secure ? ' Secure;' : ''} SameSite=Lax; Path=/; Max-Age=${DEMO_SESSION_TTL_SECONDS}`
     : `${SESSION_COOKIE_NAME}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL_SECONDS}`;
 }
 
@@ -201,7 +201,7 @@ function handleRequest(parts: Parts, req: IncomingMessage, res: ServerResponse, 
     case 'demo-session': {
       // Nobody launches a demo, so a visitor's first request for `/` opens a short session and comes straight back.
       const session = parts.auth.issueDemoSession(DEMO_SESSION_TTL_SECONDS * 1000, DEMO_MAX_SESSIONS);
-      sendRedirect(res, decision.location, { 'Set-Cookie': sessionCookie(session, true) });
+      sendRedirect(res, decision.location, { 'Set-Cookie': sessionCookie(session, true, firstHeader(req.headers['x-forwarded-proto']) !== 'http') });
       return;
     }
     case 'control': {

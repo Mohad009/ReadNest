@@ -52,11 +52,11 @@ export function BookDownloads({ book }: { book: DownloadTarget }) {
           <DownloadIcon />
           Download original
         </button>
-        <button type="button" className={buttonClass.secondary} aria-disabled={busy ? true : undefined} onClick={() => (busy ? undefined : setChoosing(true))}>
+        <button type="button" data-write className={buttonClass.secondary} aria-disabled={busy ? true : undefined} onClick={() => (busy ? undefined : setChoosing(true))}>
           Export notes…
         </button>
       </div>
-      <p className="mt-2 text-base text-text-muted">
+      <p data-write className="mt-2 text-base text-text-muted">
         Export notes saves this book&apos;s highlights and notes as Markdown or JSON. It is not a backup. To keep everything,{' '}
         <Link href="/backup" className="font-semibold text-accent underline">
           make a backup
