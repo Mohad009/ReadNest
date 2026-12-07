@@ -25,6 +25,11 @@ on:
         required: false
         default: ''
         type: string
+      demo_image:
+        description: 'Build the hosted demo image (deploy/demo/Dockerfile), run it and check it, instead of the acceptance run'
+        required: false
+        default: false
+        type: boolean
 permissions:
   contents: read
   pull-requests: read
@@ -152,7 +157,7 @@ jobs:
     # The slow job, on the full lane only (MAINT-0027): once when a milestone is ready, never per task, never on a schedule.
     needs: scope
     # Whatever `product` says: a change that closes a milestone is usually records only, and it is the one that must run this job.
-    if: needs.scope.outputs.lane == 'full'
+    if: needs.scope.outputs.lane == 'full' && !(github.event_name == 'workflow_dispatch' && inputs.demo_image)
     runs-on: windows-latest
     # The suite runs its tests one after another. M-0003's 60 browser journeys wait out READ-10's save interval (7 s at a
     # time) and check save, reload and two-tab outcomes: failing at their first missing piece, the 161 tests already take
@@ -268,6 +273,54 @@ jobs:
           path: acceptance-junit.xml
           if-no-files-found: warn
           retention-days: 30
+  demo-image:
+    # On demand only (owner, 7 December 2026): gh workflow run ci.yml --ref <branch> -f demo_image=true. Builds the hosted demo's
+    # image as Render would, starts it with test hosts and a throwaway edge secret, and checks it from outside the container.
+    if: github.event_name == 'workflow_dispatch' && inputs.demo_image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build -f deploy/demo/Dockerfile -t readnest-demo .
+      - name: Run it and check it
+        run: |
+          set -euo pipefail
+          secret=$(openssl rand -hex 24)
+          docker run -d --name demo -p 10000:10000 -e PORT=10000 -e READNEST_DEMO=1 \
+            -e READNEST_DEMO_APP_HOST=demo.example.test -e READNEST_DEMO_CONTENT_HOST=books.example.test \
+            -e READNEST_DEMO_EDGE_SECRET="$secret" readnest-demo
+          for i in $(seq 1 60); do docker logs demo 2>&1 | grep -q 'is listening on port 10000' && break; sleep 1; done
+          docker logs demo 2>&1 | grep 'is listening on port 10000'
+          [ "$(docker exec demo id -u)" != 0 ] || { echo "the demo runs as root"; exit 1; }
+          url=http://127.0.0.1:10000
+          app=(-H 'Host: demo.example.test' -H "x-readnest-edge: $secret" -H 'cf-connecting-ip: 203.0.113.10')
+          code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          expect() { [ "$1" = "$2" ] || { echo "$3: got $1, expected $2"; exit 1; }; echo "ok: $3 ($1)"; }
+          expect "$(code -H 'Host: demo.example.test' "$url/")" 403 'no edge header'
+          expect "$(code -H 'Host: readnest-demo.onrender.com' -H "x-readnest-edge: $secret" "$url/")" 403 'another host'
+          cookie=$(curl -s -o /dev/null -D - "${app[@]}" "$url/" | tr -d '\r' | sed -n 's/^[Ss]et-[Cc]ookie: \(readnest_session=[^;]*\).*/\1/p')
+          [ -n "$cookie" ] || { echo 'no session on /'; exit 1; }
+          page=$(curl -s "${app[@]}" -H "Cookie: $cookie" "$url/")
+          echo "$page" | grep -q 'data-demo="1"' || { echo 'the page is not marked as the demo'; exit 1; }
+          books=$(curl -s "${app[@]}" -H "Cookie: $cookie" "$url/api/books")
+          count=$(echo "$books" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).data.length))')
+          [ "$count" -ge 1 ] || { echo "no books in the seeded library: $books"; exit 1; }
+          echo "ok: $count book(s) in the library"
+          expect "$(code -X POST "${app[@]}" -H "Cookie: $cookie" -H 'Origin: https://demo.example.test' -H 'Content-Type: application/json' -d '{}' "$url/api/collections")" 403 'a write'
+          id=$(echo "$books" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const b=JSON.parse(s).data.find((x)=>x.format!=="txt")??JSON.parse(s).data[0];console.log(b.id)})')
+          opened=$(curl -s -X POST "${app[@]}" -H "Cookie: $cookie" -H 'Origin: https://demo.example.test' "$url/api/books/$id/open")
+          frame=$(echo "$opened" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const u=new URL(JSON.parse(s).data.frame_url);if(u.host!=="books.example.test")process.exit(1);console.log(u.pathname)})') \
+            || { echo "the open route did not give a frame on the content host: $opened"; exit 1; }
+          expect "$(code -H 'Host: books.example.test' -H "x-readnest-edge: $secret" "$url$frame")" 200 'the reader frame on the content host'
+      - name: Show the demo's log
+        if: always()
+        run: docker logs demo 2>&1 | tail -40 || true
+
   result:
     name: result
     needs: [scope, lint, unit, acceptance]
