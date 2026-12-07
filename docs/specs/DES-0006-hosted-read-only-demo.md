@@ -1,7 +1,7 @@
 # Design / feature readiness — DES-0006: the hosted read-only demo
 
-Status: Draft, written in T-0069 after the code (M-0007). It records what was built and the owner's decisions relayed by the
-coordinating session; it is not approved until the owner agrees in their own words.
+Status: Approved by the owner on 7 December 2026 ("DES-0006 is APPROVED by the owner", relayed by HQ; PLAN.md, M-0007).
+Written in T-0069 after the code; it records what was built and the owner's decisions relayed by the coordinating session.
 Governing requirements and acceptance IDs: AC-007-1 to AC-007-6 (PLAN.md, M-0007); D-025, D-029, D-031; DES-0001 (the gate,
 sessions), DES-0002 (the content origin, read grants).
 Decision owner and approval evidence: Mohad009; approval to be recorded in PLAN.md under M-0007.
@@ -21,7 +21,7 @@ same in terms of what it opens and refuses; `deploy/demo/README.md` gives the de
    the frame's parent.
 3. Nothing offers to import, delete, edit, organise, highlight, note, bookmark, back up, restore or export. A write sent anyway
    is refused with 403 `demo_read_only`. The reader saves no position and closes no grant. Appearance, EPUB direction and the
-   library's view and sort are still sent as `PUT /api/preferences` and refused silently (milestone review at e269d49, nit 3).
+   library's view and sort apply on screen and are not saved (milestone review at e269d49).
 4. After 30 minutes without a request the session ends; the next page gets a new one, and an API call says "Your demo session
    has ended. Reload the page to keep reading."
 
@@ -51,7 +51,10 @@ same in terms of what it opens and refuses; `deploy/demo/README.md` gives the de
 - Visitors change nothing in the library: no reading position, no "opened" mark, no import or edit. The only rows they add are
   sessions, and the only memory they add is read grants.
 - **Sessions** slide: each use moves the end 30 minutes on, written at most once a minute, never past 8 hours after the session
-  began. At most 2000 are kept; making one more drops the least recently used. The cookie has no `Max-Age`.
+  began. At most 2000 are kept; making one more drops the least recently used. The cookie has no `Max-Age`. One visitor address
+  (Cloudflare's `cf-connecting-ip`) may open at most 20 new sessions a minute; past that the page is 429 "Too many new visits"
+  with `Retry-After: 60`, and no session is made. Requests without a usable address share one count (fail safe), and the
+  runtime warns once on stderr. The counts live in memory for at most 10,000 addresses, oldest forgotten first.
 - **Read grants** live in memory: at most 512 in all and 4 per session, the oldest dropped first. Using a grant also slides its
   session, so a reader is not signed out mid-book. A grant ends with its session; nothing closes it.
 - A deploy, restart or wake from sleep starts with no sessions and no grants; a visitor simply gets a new session.
@@ -75,20 +78,19 @@ same in terms of what it opens and refuses; `deploy/demo/README.md` gives the de
 - Option not taken for the frame (T-0070): the frame pinning its parent from the first message, and a query parameter in the
   frame URL.
 - Option not taken for EPUB and PDF (T-0076): keeping every write refused, which would have left only TXT readable.
-- Cloudflare's Free plan allows one rate-limiting rule, on the path only; the rule covers opening books, and floods of new
-  sessions are slowed by the challenge and bounded by the 2000-session cap, though a client that passed the challenge once can
-  still push other visitors' sessions out (owner accepted, 7 December 2026). A paid plan can also limit requests without the
-  cookie.
+- Cloudflare's Free plan allows one rate-limiting rule, on the path only; the rule covers opening books. Floods of new
+  sessions are slowed by the challenge and held per address by the runtime's own limit of 20 a minute (owner, 7 December 2026);
+  a paid plan can also limit requests without the cookie at the edge.
 
 ## Verification and acceptance evidence
 
 - Gate table tests (`web/test/gate-demo.test.ts`): hosts, the edge header, every method, the open route (Origin, session, id
   shape), launch and control spellings, the redirect location (AC-007-3).
-- Runtime tests (`web/test/runtime-demo.test.ts`, `auth.test.ts`, `content-host.test.ts`): the switch, binding, cookie,
-  sliding sessions and caps, grant caps, no "opened" mark, a repeated edge header refused (AC-007-2, AC-007-3).
+- Runtime tests (`web/test/runtime-demo.test.ts`, `demo-limit.test.ts`, `auth.test.ts`, `content-host.test.ts`): the switch, binding, cookie,
+  sliding sessions and caps, grant caps, no "opened" mark, a repeated edge header refused, 20 new sessions per address a minute (AC-007-2, AC-007-3).
 - Browser test (`web/test/demo-browser.test.ts`, Chrome, against a production build): the normal app shows every write control
-  and the demo none; TXT, EPUB and PDF open in the demo; a forced write is refused; the reader sends no position save
-  and no grant close; the banner text (AC-007-4).
+  and the demo none; TXT, EPUB and PDF open in the demo; a forced write is refused; the demo sends no position,
+  preference or direction save and no grant close; the banner text (AC-007-4).
 - AC-007-1: the existing tests pass unchanged with demo mode off. AC-007-5 is inspected; AC-007-6 is the owner's deployment.
 
 ## Risks, delegated assumptions and unresolved decisions
@@ -97,6 +99,7 @@ same in terms of what it opens and refuses; `deploy/demo/README.md` gives the de
   is the first. Required before: accept (AC-007-6).
 - Bot Fight Mode covers the whole domain and might challenge the content host's requests inside the reader frame; the README
   says to turn it off if books stop loading. Required before: accept (AC-007-6).
-- Delegated values the owner can change: 30-minute sliding sessions, 8-hour cap, 2000 sessions, 512 grants, 4 per session; the
+- Delegated values the owner can change: 30-minute sliding sessions, 8-hour cap, 2000 sessions, 20 new sessions per address a
+  minute, 512 grants, 4 per session; the
   rate limit of 10 opens per 10 seconds per address (paths with `/api/books/` and `/open`).
 - The narrower Free-plan rate limit was accepted by the owner on 7 December 2026 (relayed by HQ; PLAN.md, M-0007).

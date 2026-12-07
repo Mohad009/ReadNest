@@ -49,10 +49,12 @@ given; with it off every rule above holds unchanged. What it changes:
   value. The rule must *Set* the header so that a visitor's own value is replaced; a repeated header is refused. The secret lives
   only in Render's settings and the Cloudflare rule.
 - **What it relies on outside the runtime.** Cloudflare's Managed Challenge on the app host, Bot Fight Mode and a rate limit on
-  opening books make floods harder; the caps above bound what a flood can do, but not who it pushes out. A client that passes
-  the challenge once and then sends requests without the session cookie makes a new session each time, and about 2000 of them
-  end every other visitor's session (on Cloudflare's Free plan the rate limit covers only opening books; the owner accepted
-  this on 7 December 2026). A browser that refuses cookies is redirected until it gives up. Steps:
+  opening books make floods harder, and the caps above bound what a flood can do. A client that passes the challenge once and
+  then sends requests without the session cookie makes a new session each time; to keep it from pushing every other visitor's
+  session out, one address may open at most 20 new sessions a minute, after which it gets 429 (owner, 7 December 2026). The
+  address is Cloudflare's `cf-connecting-ip` header, trusted because every request must come through Cloudflare (the edge
+  header); requests without a usable value share one count, so a missing header limits more, never less, and the runtime warns
+  once. A browser that refuses cookies is redirected until the limit stops it. Steps:
   [deploy/demo/README.md](../deploy/demo/README.md).
 - **Books.** The demo's books are committed to the repository and public; add only books you may publish. They are imported at
   build time by the ordinary import pipeline, with the same isolation as on a PC; no visitor can import.

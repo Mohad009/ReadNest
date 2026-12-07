@@ -113,9 +113,11 @@ the whole header with the secret, so a doubled header is refused, not accepted.
    This fits Cloudflare's Free plan, which allows one rate-limiting rule, matching on the path only, counting by IP, over
    10 seconds, with the path matched by `contains` only: book files inside the reader (under `/r/`) are not counted, and nothing
    else under `/api/books/` has `/open` in its path. Opening an EPUB or PDF (`POST /api/books/<id>/open`) makes a read grant; Readnest keeps at most 512 in all and
-   4 per session, so without a limit one address could push other readers' open books out. A new demo session, made by any
-   page visited without the cookie, is held back by the challenge above, and Readnest keeps at most 2000 sessions, dropping the
-   least recently used. On a paid plan you can widen this rule to requests without the cookie as well:
+   4 per session, so without a limit one address could push other readers' open books out. A new demo session is made by any
+   page visited without the cookie. The challenge above only slows that: a client that has passed it once can keep sending
+   requests without the cookie. So Readnest itself lets one address open at most 20 new sessions a minute (the address is the
+   `cf-connecting-ip` header Cloudflare sets; requests without it share one count), and keeps at most 2000 sessions, dropping
+   the least recently used. On a paid plan you can widen this rule to requests without the cookie as well:
    `(http.host eq "demo.example.com" and not http.cookie contains "readnest_session=")`.
 
 ## 8. Check it
