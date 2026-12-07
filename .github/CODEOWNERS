@@ -1,0 +1,12 @@
+# Who must approve which changes (procedures/setup.md step 5). GitHub enforces this only when a ruleset requires
+# code-owner review (bin/wf-protect). Written by bin/wf-adopt; a change to it is a workflow change.
+#
+# Owner-merge mode has no code-owner review, so an active owner line would only make GitHub ask @Mohad009 to
+# review every pull request the agent opens, which nothing waits for: `wf ci` already says which ones the owner merges.
+# It is off until the project moves to enforced mode. GitHub reads this file from the branch a pull request merges
+# into, so the line goes back, uncommented, in its own pull request that you merge BEFORE `bin/wf-protect --target
+# enforced --apply`, not in the pull request that switches the label (procedures/setup.md steps 5 and 9).
+# * @Mohad009
+# Task and feedback records name no owner, so they merge after their checks alone.
+/docs/workflow/tasks/
+/docs/workflow/feedback/

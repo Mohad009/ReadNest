@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "trusted_branch": "main",
+  "checks": {
+    "fast": [
+      "npm --prefix web run lint",
+      "npm --prefix web run typecheck",
+      "npm --prefix web test"
+    ],
+    "full": [
+      "npm --prefix web run build",
+      "npm --prefix web run test:browser",
+      "node --test tests/acceptance/"
+    ]
+  },
+  "run": "npm --prefix web run dev",
+  "walk": {
+    "enabled": true,
+    "start": "npm --prefix web run build && READNEST_DATA_DIR=$PWD/.wf-lite/walk/data READNEST_PORT=47199 npm --prefix web start -- --no-open  # then open the one-use launch link the server prints in its log: it is the only way to sign in",
+    "url": "http://127.0.0.1:47199"
+  },
+  "milestone_base_sha": "29c4009e2d0b414c73e8cedcfd847cc6780f0a03",
+  "imported_from": "docs/workflow",
+  "notes": [
+    "checks run on the Linux session machine; the Windows acceptance run (AC-004-9, Edge) is CI windows-latest via `gh workflow run ci.yml`, plus the owner's own trial walk."
+  ]
+}

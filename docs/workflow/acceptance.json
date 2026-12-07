@@ -1,0 +1,202 @@
+{
+  "examples": [
+    {
+      "id": "AC-001-1",
+      "requirement": "docs/requirements/LOCAL.md",
+      "method": "automated",
+      "summary": "LOC-01/02: starting the runtime binds 127.0.0.1 only and prints a one-use launch link; following it sets an HttpOnly SameSite=Strict readnest_session cookie and lands in the library; the same link is refused a second time; `npm run open` gives the running app a fresh one-use link without a restart."
+    },
+    {
+      "id": "AC-001-2",
+      "requirement": "docs/SECURITY.md",
+      "method": "automated",
+      "summary": "LOC-04 / D-025: a request with a Host other than the app host is refused; a state-changing request with a missing or foreign Origin is refused; every request without a valid session, reads included, gets 401 with session_expired and the `npm run open` guidance; no client-supplied path or ID selects a storage location."
+    },
+    {
+      "id": "AC-001-3",
+      "requirement": "docs/requirements/ACCOUNTS-LIBRARY.md",
+      "method": "automated",
+      "summary": "UPL-04/05/06/07/09, LOC-05: importing a valid UTF-8 TXT file returns 202, its job moves through explicit states in a separate worker process to ready, and the library lists it with a filename-derived title, format txt and its content hash; importing identical content again reports the existing book instead of creating a duplicate."
+    },
+    {
+      "id": "AC-001-4",
+      "requirement": "docs/requirements/ACCOUNTS-LIBRARY.md",
+      "method": "automated",
+      "summary": "UPL-04/05/08, LOC-05/07: a binary or non-UTF-8 file named .txt and a file over the shown size limit fail with a stable safe error code; no partial book becomes ready, no staged file is left behind, and previously imported books and their progress are unchanged."
+    },
+    {
+      "id": "AC-001-5",
+      "requirement": "docs/requirements/READING.md",
+      "method": "automated",
+      "summary": "READ-01/10, LOC-03, D-029: a progress save with operation_id and expected_revision is acknowledged with a new revision only after a durable commit; after the runtime restarts on the same data directory the book returns the same locator; replaying the same operation_id returns the stored result; a stale revision gets 409 with the current record; a locator whose format or content_version does not match the book is rejected."
+    },
+    {
+      "id": "AC-001-6",
+      "requirement": "docs/requirements/LOCAL.md",
+      "method": "human",
+      "summary": "Trial walk on the owner's Windows 10 PC in Chrome and Edge from a production build: `npm start` opens the browser signed in; import an English and an Arabic TXT file; the Arabic text reads right to left; read, see Saved to this PC; stop and start the runtime and reopen the book at the same passage; clear cookies, then `npm run open` restores access; the library and reader work by keyboard and at 360 px width."
+    },
+    {
+      "id": "AC-002-1",
+      "requirement": "docs/requirements/ACCOUNTS-LIBRARY.md",
+      "method": "automated",
+      "summary": "UPL-04/05/06/07/09, LOC-05, D-029, DES-0002 I7/I8: importing a valid reflowable EPUB (English, Arabic RTL, and one with no metadata) returns 202 and its job reaches ready in the worker; the library lists it with format epub, the package title and author (or the file-name title), language and its content hash, and serves its declared cover; the prepared publication has no script, event handler, unsafe URL, base, refresh meta, frame, object, embed or remote reference; importing the same bytes again reports the existing book."
+    },
+    {
+      "id": "AC-002-2",
+      "requirement": "docs/requirements/ACCOUNTS-LIBRARY.md",
+      "method": "automated",
+      "summary": "UPL-04/05/06/09, D-029, DES-0002 I7: importing a text PDF and an image-only PDF returns 202 and each job reaches ready; the library lists format pdf with the document title or the file-name title, the page count, and whether it has text."
+    },
+    {
+      "id": "AC-002-3",
+      "requirement": "docs/requirements/ACCOUNTS-LIBRARY.md",
+      "method": "automated",
+      "summary": "UPL-04/08, LOC-05/07, FORMATS.md, DES-0002 I9: a DRM-marked EPUB, an encrypted PDF, a corrupt PDF, a fixed-layout EPUB, an archive with a traversal entry, an archive over the entry or expansion limits, an XML entity declaration and a file over 100 MiB each fail with their stable safe error code; no partial book becomes ready, no staging or work folder or resource row is left, and earlier books and their progress are unchanged."
+    },
+    {
+      "id": "AC-002-4",
+      "requirement": "docs/requirements/ACCOUNTS-LIBRARY.md",
+      "method": "automated",
+      "summary": "UPL-05/08, LOC-05, DES-0002 I9: cancelling a queued or running import makes it canceled and removes its folders; retrying an import that failed with processing_failed requeues the same book and it becomes ready without a duplicate; a rejected file is not retryable and a finished import is not cancelable."
+    },
+    {
+      "id": "AC-002-5",
+      "requirement": "docs/SECURITY.md",
+      "method": "automated",
+      "summary": "D-029, LOC-04, DES-0002 I10/I11: book content is served only on the content host under a read grant from POST /api/books/:id/open; the content host refuses /api, pages, launch and control routes and sends no cookie; the app host never serves /r/; a grant serves only its own book's resources and refuses traversal and unknown paths; responses carry the stated CSP and nosniff headers; a deleted grant, a revoked session or a book that is no longer ready gets 404 on the next request."
+    },
+    {
+      "id": "AC-002-6",
+      "requirement": "docs/requirements/READING.md",
+      "method": "automated",
+      "summary": "READ-10, ANN-04, D-029, DES-0002 I12: EPUB and PDF progress saves with operation_id and expected_revision are acknowledged only after a durable commit and return the same locator after a runtime restart; a locator whose format, content_version, href or page does not match the book gets 422 invalid_locator; preferences and the per-book direction are saved with revisions and survive a restart."
+    },
+    {
+      "id": "AC-002-7",
+      "requirement": "docs/requirements/READING.md",
+      "method": "automated",
+      "summary": "READ-01/02/03/04/07/08, D-029, D-033, DES-0002 I8/I13, browser journey in Chrome and Edge at 1280 px and 360 px: an EPUB opens with its content in a frame on the content origin; a hostile EPUB fixture runs no script and the frame cannot fetch the app API; the contents panel jumps to a chapter; changing text size, font, line spacing, width and page colour keeps the same passage and leaves the saved position unchanged; the Arabic EPUB reads right to left and the direction override applies; reloading reopens at the saved passage; every control is reachable by keyboard; nothing scrolls the page horizontally at 360 px."
+    },
+    {
+      "id": "AC-002-8",
+      "requirement": "docs/requirements/READING.md",
+      "method": "automated",
+      "summary": "READ-01/04/05/08/10, D-029, D-033, browser journey in Chrome and Edge at 1280 px and 360 px: a PDF opens in the frame; page entry, zoom, fit width and fit page, and the outline work; no text-size or font control is offered; the image-only PDF shows its no-selectable-text note; reloading reopens at the saved page and position."
+    },
+    {
+      "id": "AC-002-9",
+      "requirement": "docs/requirements/READING.md",
+      "method": "human",
+      "summary": "Trial walk on the owner's Windows 10 PC in Chrome and Edge from a production build: import English and Arabic EPUB fixtures and a PDF, cancel one import and retry another; read each, use contents, appearance (sepia, larger text) and PDF zoom and page entry; the Arabic book reads right to left; see Saved to this PC; stop and start the runtime and reopen each book at the same passage; the reader works by keyboard, at 360 px and at 200% zoom."
+    },
+    {
+      "id": "AC-003-1",
+      "requirement": "docs/requirements/READING.md",
+      "method": "automated",
+      "summary": "ANN-01/04, LOC-03, D-029, DES-0003 I14/I15: a bookmark can be created in a TXT, an EPUB and a PDF book at a valid locator with a label, listed in reading order, renamed with its revision and deleted; each change is acknowledged with a new revision only after a durable commit, and after the runtime restarts on the same data directory the list is the same; replaying a create with the same operation_id returns the same bookmark and makes no second one; a locator whose format, content_version, href, page or offset does not match the book gets 422 invalid_locator, and a label over 200 characters is refused."
+    },
+    {
+      "id": "AC-003-2",
+      "requirement": "docs/requirements/READING.md",
+      "method": "automated",
+      "summary": "ANN-02/04, LOC-03, DES-0003 I14/I15/I18: a highlight with a yellow, green or blue colour and a plain-text note can be created on a TXT range and on an EPUB range with its quote, listed in reading order, have its colour and note changed with its revision, and be deleted; after a restart the list is the same; a TXT range whose quote does not equal the book text at its offsets, an EPUB href outside the reading order, a range over 4,000 characters, a note over 10,000 characters and a colour outside the palette are refused; a highlight on a PDF book gets 422 unsupported_annotation; note text with markup is returned exactly as sent."
+    },
+    {
+      "id": "AC-003-3",
+      "requirement": "docs/requirements/LOCAL.md",
+      "method": "automated",
+      "summary": "LOC-05, D-031, DES-0003 I16/I17: a bookmark rename, a highlight note edit and a delete sent with a stale expected_revision get 409 revision_conflict with the current record and change nothing; an update or delete of a deleted bookmark or highlight gets 409 record_deleted and does not revive it; a replayed create, update or delete returns its original answer; two creates with different operation_ids make two records."
+    },
+    {
+      "id": "AC-003-4",
+      "requirement": "docs/requirements/READING.md",
+      "method": "automated",
+      "summary": "ANN-01, READ-08, D-033 (browser journey, Chrome and Edge, 1280 px and 360 px): in a TXT, an EPUB and a PDF book the reader adds a bookmark, sees it in the Bookmarks panel with its label, renames it, reads elsewhere, uses Go to and is back at the bookmarked passage or page, deletes it and undoes the delete; after a reload the bookmarks are still listed; every step works by keyboard with visible focus, and at 360 px the panel opens as a sheet."
+    },
+    {
+      "id": "AC-003-5",
+      "requirement": "docs/requirements/READING.md",
+      "method": "automated",
+      "summary": "ANN-02/03/04, READ-03/07, DES-0003 I19 (browser journey, Chrome and Edge): selecting text in an English and an Arabic EPUB and in a TXT book shows the highlight bar; Cancel saves nothing; choosing a colour draws the highlight and Add note saves a note; the Notes panel lists them and its search filters by quoted text and by note text; selecting an entry returns the reader to its passage; after a font size change, a page width change and a reload each highlight is drawn on the same passage; a highlight whose quote is not in the book is listed as Passage not found and drawn nowhere; the PDF reader offers no highlights and says why."
+    },
+    {
+      "id": "AC-003-6",
+      "requirement": "docs/requirements/READING.md",
+      "method": "automated",
+      "summary": "READ-06, FORMATS.md, DES-0003 I20 (browser journey, Chrome and Edge): searching a TXT book, an EPUB and a text PDF shows the match count and results in context, and Next, Previous and choosing a result move the reader to each match and mark it; an Arabic query without diacritics finds the same word written with them; a query with no match says so; a search of the largest fixture can be canceled and the reader scrolls while it runs; an image-only PDF says it has no searchable text; searching saves no reading position until the reader moves."
+    },
+    {
+      "id": "AC-003-7",
+      "requirement": "docs/requirements/READING.md",
+      "method": "automated",
+      "summary": "READ-09, DES-0002 rule 7, DES-0003 I20 (browser journey, Chrome and Edge): in an EPUB, activating a footnote reference shows the note text in a dialog and the reader stays at the same passage with no new position saved; activating an internal link to another chapter moves there and Back to where you were returns to the passage before it; a link to another site is not followed and the app asks before opening it."
+    },
+    {
+      "id": "AC-003-8",
+      "requirement": "docs/requirements/LOCAL.md",
+      "method": "automated",
+      "summary": "LOC-05, D-029, D-031, DESIGN.md Conflicts (browser journey, two tabs of one browser): when both tabs edit the same note, the tab that saves second sees both versions with when and where each was made, and Keep both leaves two highlights on the passage with the two notes; Keep this tab's version and Keep the other version leave one; a bookmark renamed in both tabs offers the two choices; a tab that edits a highlight deleted in the other tab is told so and cannot revive it; reading positions move to the latest tab's without a prompt."
+    },
+    {
+      "id": "AC-003-9",
+      "requirement": "docs/requirements/READING.md",
+      "method": "human",
+      "summary": "Trial walk on the owner's Windows 10 PC in Chrome and Edge from a production build: in an English EPUB, an Arabic EPUB, a TXT book and a PDF, add and use bookmarks; highlight passages in three colours with notes and find them in the Notes panel; search each book, including an Arabic word; open a footnote and follow an internal link and come back; restart the runtime and find every bookmark and highlight in place; edit one note in two tabs and resolve the conflict; all of it by keyboard and at 360 px width."
+    },
+    {
+      "id": "AC-004-1",
+      "requirement": "docs/requirements/ACCOUNTS-LIBRARY.md",
+      "method": "automated",
+      "summary": "LIB-02/05, UPL-06/09, D-029, DES-0004 I23/I25: PATCH /api/books/:id changes a book's title and author, puts back the source values with null, sets its reading status to To Read, Reading or Finished and marks and unmarks it as a favourite, each only on the revision it names and acknowledged with a new revision only after a durable commit; after the runtime restarts on the same data directory every change is still there; a stale revision gets 409 revision_conflict with the current book and changes nothing; a replay with the same operation_id returns the same answer; a title of 0 or over 500 characters, an author over 500 or text with control characters gets 422; the original file's SHA-256 and the source title and author are unchanged; opening a To Read book makes it Reading, opening a Finished book leaves it Finished, and saving a position at the end of a book does not make it Finished."
+    },
+    {
+      "id": "AC-004-2",
+      "requirement": "docs/requirements/ACCOUNTS-LIBRARY.md",
+      "method": "automated",
+      "summary": "LIB-04, DES-0004 I23: a collection can be created, listed with its book count, renamed on its revision and deleted; a second collection whose name differs only in case gets 409 name_taken; a book can be added to two collections and removed from one, and adding or removing it again succeeds and changes nothing; deleting a collection leaves every book, its status and its other collections as they were; a stale revision gets 409 revision_conflict; the 201st collection gets 422 limit_reached; after a restart the collections and their members are the same."
+    },
+    {
+      "id": "AC-004-3",
+      "requirement": "docs/requirements/ACCOUNTS-LIBRARY.md",
+      "method": "automated",
+      "summary": "LIB-01/02/03, DES-0004 I22: GET /api/books lists ready books only, with title, author, format, status, favourite, progress and collections; q matches the shown title or author case-insensitively and ignoring Arabic diacritics and tatweel, and matches an edited title but no longer the replaced one; the views Continue Reading (opened, not Finished, most recently opened first), Favorites and a collection, and the format and status filters, combine with q; each sort (title, author, last opened with never-opened books last, date added) pages through the whole result with its cursor without a book missing or repeated, including after a book is edited between pages; an unknown parameter value or a cursor from another query gets 422."
+    },
+    {
+      "id": "AC-004-4",
+      "requirement": "docs/requirements/ACCOUNTS-LIBRARY.md",
+      "method": "automated",
+      "summary": "LIB-06, D-025, D-029, DES-0004 I3/I21/I24: DELETE /api/books/:id answers 202 and, in the same transaction, removes the book from every list, view and collection count; its read grants, opened before the delete, answer 404 at once, as do its text, cover, progress, bookmarks, annotations and details; once cleanup finishes its folder, resources, reading state, bookmarks and highlights (tombstones included) and memberships are gone, and its collections remain; a runtime stopped after the delete and before cleanup finishes resumes it at the next start without the book ever reappearing; a file held open during cleanup leaves the deletion failed with cleanup_failed in GET /api/deletions, and Retry or the next start completes it; a replayed delete gets the same answer; deleting a book whose import is not finished gets 409 book_busy; importing the same file again makes a new book with no bookmarks, highlights or position."
+    },
+    {
+      "id": "AC-004-5",
+      "requirement": "docs/requirements/ACCOUNTS-LIBRARY.md",
+      "method": "automated",
+      "summary": "LIB-01/02/03, DESIGN.md Library (browser journey, Chrome and Edge, 1280 px and 360 px): the library shows the sidebar views (a drawer at 360 px), switches between grid and list and keeps the choice and the sort after a reload and after a restart; Favorites, To Read, Reading, Finished and a collection each list just their books; searching an English title, an Arabic title without its diacritics and an author finds them; format and status filters and each sort change the shelf; a search with no match shows No books match with Clear filters, which brings the books back; every step works by keyboard with visible focus, and at 360 px nothing scrolls sideways."
+    },
+    {
+      "id": "AC-004-6",
+      "requirement": "docs/requirements/ACCOUNTS-LIBRARY.md",
+      "method": "automated",
+      "summary": "LIB-02/04/05, UPL-06 (browser journey, Chrome and Edge, 1280 px and 360 px): from a book's card the reader opens Details, edits the title and author and sees them on the card, in the list, in search and in the reader's title; Use original details puts back the file's values; sets the status to Finished and marks a favourite and finds the book under Finished and Favorites; creates two collections, adds the book to both from Details, renames one, deletes the other and the book stays in the library and in the renamed one; all of it survives a reload; each dialog traps focus, closes on Escape and returns focus to its control."
+    },
+    {
+      "id": "AC-004-7",
+      "requirement": "docs/requirements/ACCOUNTS-LIBRARY.md",
+      "method": "automated",
+      "summary": "LIB-06, D-029 (browser journey, Chrome and Edge, 1280 px and 360 px): Delete book in an EPUB's Details asks for confirmation naming the book and saying its bookmarks, highlights, notes and reading position will be removed and backups and copies are not changed, with Cancel focused; Cancel keeps the book; confirming removes it from the library at once with a status message; a second tab reading that EPUB, and a third reading a TXT book deleted the same way, show This book was deleted from your library with Back to library and load nothing more from it; after a restart the books are still gone and the library shows no cleanup pending."
+    },
+    {
+      "id": "AC-004-8",
+      "requirement": "docs/TESTING.md",
+      "method": "inspection",
+      "summary": "Reliability of the checks M-0003 found intermittent (T-0021, T-0022): the cause of each failure is written in its task's pull request with the evidence that shows it; web/test/import-http.test.ts's refusal-before-body test and web/test/jobs.test.ts's wall-clock test each pass 200 consecutive runs on the owner's PC and their CI run passes on windows-latest, without a weakened assertion, or the product fault one shows is fixed with a test; AC-003-7's internal-link journey in Chrome at 1280 px passes 400 consecutive runs (the earlier rate was 3 failures in 398) with the acceptance test unchanged."
+    },
+    {
+      "id": "AC-004-9",
+      "requirement": "docs/requirements/ACCOUNTS-LIBRARY.md",
+      "method": "human",
+      "summary": "Trial walk on the owner's Windows 10 PC in Chrome and Edge from a production build, with the lawful fixtures in a throwaway data folder: switch the library between grid and list; find an English and an Arabic book by search; filter by format and status; sort by title and by last opened; continue a book from Continue Reading; edit a book's title and author and put them back; set statuses and favourites; create, rename and delete collections and put a book in two of them; delete a book that is open in another tab and see that tab stop; restart the runtime and find every change as left and the deleted book gone; all of it by keyboard and at 360 px width."
+    }
+  ]
+}

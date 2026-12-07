@@ -1,0 +1,81 @@
+/*
+ * Semantic colour tokens from docs/design/DESIGN.md. Components use these names
+ * (bg-background, text-text-muted, ...) and never literal colours.
+ * Light is the default; the shell follows the system theme unless
+ * data-app-theme is set on the root element.
+ */
+@theme {
+  --color-background: #fafaf7;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f0f1eb;
+  --color-text: #1d2922;
+  --color-text-muted: #566158;
+  --color-border: #d7dcd3;
+  --color-control-border: #6b786d;
+  --color-accent: #166534;
+  --color-on-accent: #ffffff;
+  --color-focus: #166534;
+  --color-danger: #b42318;
+  --color-warning: #854d0e;
+  --color-success: #166534;
+  /* The reading canvas (DESIGN.md, Reading themes: Light and Dark follow the shell by default). */
+  --color-canvas: #ffffff;
+  --color-on-cover: #ffffff;
+  /* Platform serif stacks only: nothing is downloaded to open a book. */
+  --font-serif: Georgia, 'Noto Serif', 'Times New Roman', 'Noto Naskh Arabic', 'Traditional Arabic', serif;
+}
+
+:root {
+  color-scheme: light;
+  /* Generated placeholder covers (DESIGN.md: neutral, title-based). Decorative, the same in both themes. */
+  --cover-1-from: #334155;
+  --cover-1-to: #1e293b;
+  --cover-2-from: #166534;
+  --cover-2-to: #14352a;
+  --cover-3-from: #9a4f3a;
+  --cover-3-to: #6b3a35;
+  --cover-4-from: #4b3f72;
+  --cover-4-to: #2d2a4a;
+  --cover-5-from: #0f5f6b;
+  --cover-5-to: #12343b;
+  --cover-6-from: #7a5a1f;
+  --cover-6-to: #4a3a1a;
+}
+
+[data-app-theme='dark'] {
+  color-scheme: dark;
+  --color-background: #111814;
+  --color-surface: #19231d;
+  --color-surface-muted: #223028;
+  --color-text: #edf4ee;
+  --color-text-muted: #acbbaf;
+  --color-border: #3e5145;
+  --color-control-border: #829889;
+  --color-accent: #86efac;
+  --color-on-accent: #102317;
+  --color-focus: #86efac;
+  --color-danger: #fda29b;
+  --color-warning: #fde68a;
+  --color-success: #86efac;
+  --color-canvas: #111814;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-app-theme]) {
+    color-scheme: dark;
+    --color-background: #111814;
+    --color-surface: #19231d;
+    --color-surface-muted: #223028;
+    --color-text: #edf4ee;
+    --color-text-muted: #acbbaf;
+    --color-border: #3e5145;
+    --color-control-border: #829889;
+    --color-accent: #86efac;
+    --color-on-accent: #102317;
+    --color-focus: #86efac;
+    --color-danger: #fda29b;
+    --color-warning: #fde68a;
+    --color-success: #86efac;
+    --color-canvas: #111814;
+  }
+}

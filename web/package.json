@@ -1,0 +1,40 @@
+{
+  "name": "readnest-web",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24.11 <25"
+  },
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "next build",
+    "start": "node server.ts",
+    "open": "node scripts/open.ts",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "test:browser": "node scripts/test-browser.ts"
+  },
+  "dependencies": {
+    "@readium/navigator": "2.10.0",
+    "@readium/shared": "2.5.0",
+    "@xmldom/xmldom": "0.9.12",
+    "next": "16.4.6",
+    "pdfjs-dist": "6.4.299",
+    "react": "19.2.9",
+    "react-dom": "19.2.9"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.3",
+    "@types/node": "24.19.2",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.7",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.4.6",
+    "playwright-core": "1.65.0",
+    "tailwindcss": "4.3.3",
+    "typescript": "5.9.3"
+  }
+}

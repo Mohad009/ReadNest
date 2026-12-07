@@ -1,0 +1,145 @@
+{
+  "workflow": {
+    "repo": "Cazy00/agent-workflow",
+    "version": "v2.19.11",
+    "revision": "fac9c586e46c92a6af1f3e8447108a84c9961adf"
+  },
+  "records_dir": "docs/workflow",
+  "trusted_branch": "main",
+  "acceptance_evidence": true,
+  "planning_frontend": null,
+  "approval": {
+    "mechanism": "owner-merge",
+    "label": "owner-merge",
+    "approver": "Mohad009",
+    "agent_identity": "",
+    "derived_baselines": false,
+    "checkpoint": "milestone"
+  },
+  "paths": {
+    "enforcement": [
+      ".github/**",
+      "CODEOWNERS",
+      "docs/workflow/config.json",
+      "scripts/wf",
+      ".githooks/**",
+      "validator/**",
+      "bin/**",
+      "adapters/**",
+      ".agents/**",
+      "procedures/**",
+      "config.default.json",
+      "**/CODEOWNERS",
+      ".claude/agents/**"
+    ],
+    "production": [
+      "src/**",
+      "prisma/**",
+      "scripts/**",
+      "public/**",
+      "package.json",
+      "package-lock.json",
+      "tsconfig*.json",
+      "next.config.*",
+      "*.config.*",
+      ".env*",
+      "Dockerfile",
+      "**/*.{sh,sql,ts,tsx,js,mjs,cjs,py,ps1}",
+      "tests/**",
+      "test/**",
+      "infra/**",
+      "infrastructure/**",
+      "migrations/**",
+      "**/Dockerfile*",
+      "**/Makefile",
+      "**/*.{go,rs,java,kt,swift,c,cpp,h,rb,php,tf,tfvars,wasm}",
+      "web/**",
+      ".gitattributes",
+      "THIRD-PARTY-NOTICES.md",
+      ".nvmrc"
+    ],
+    "generated": [],
+    "acceptance_tests": [
+      "tests/acceptance-map.json",
+      "tests/acceptance/**"
+    ],
+    "governing": [
+      "docs/workflow/profile.md",
+      "docs/workflow/decisions/**",
+      "docs/specs/**",
+      "docs/contracts/**",
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/workflow/milestones/**",
+      "docs/workflow/acceptance.json",
+      "docs/DECISIONS.md",
+      "docs/PRODUCT.md",
+      "docs/ARCHITECTURE.md",
+      "docs/TECH-STACK.md",
+      "docs/DATABASE.md",
+      "docs/API.md",
+      "docs/SECURITY.md",
+      "docs/FORMATS.md",
+      "docs/TESTING.md",
+      "docs/IMPLEMENTATION-PLAN.md",
+      "docs/requirements/**",
+      "docs/design/DESIGN.md"
+    ],
+    "planning": [
+      "docs/workflow/tasks/**",
+      "docs/workflow/feedback/**",
+      "docs/workflow/checkpoints/**",
+      "docs/**",
+      "README.md",
+      "LICENSE",
+      ".gitignore",
+      "evidence/**"
+    ]
+  },
+  "roles": {
+    "lead": {
+      "model": "sonnet",
+      "effort": "low"
+    },
+    "implementer": {
+      "model": "sonnet",
+      "effort": {
+        "light": "medium",
+        "standard": "high",
+        "deep": "xhigh"
+      }
+    },
+    "paperwork": {
+      "model": "haiku",
+      "effort": "low"
+    },
+    "walker": {
+      "model": "sonnet",
+      "effort": "medium"
+    },
+    "acceptance": {
+      "model": "sonnet",
+      "effort": "medium"
+    }
+  },
+  "repository": "Mohad009/Readnest",
+  "checks": {
+    "fast": [
+      "npm --prefix web run lint",
+      "npm --prefix web run typecheck",
+      "npm --prefix web test"
+    ],
+    "full": [
+      "npm --prefix web run build",
+      "node --test tests/acceptance/"
+    ]
+  },
+  "review": {
+    "same_vendor": "separate-session",
+    "deep_paths": [
+      "web/server.ts",
+      "web/src/lib/local/**",
+      "web/worker/**"
+    ]
+  }
+}

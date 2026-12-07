@@ -1,0 +1,992 @@
+[
+  {
+    "acceptance": "AC-001-1",
+    "file": "tests/acceptance/ac-001-1.test.mjs",
+    "name": "AC-001-1 startup prints the address and a launch link and listens on 127.0.0.1 only"
+  },
+  {
+    "acceptance": "AC-001-1",
+    "file": "tests/acceptance/ac-001-1.test.mjs",
+    "name": "AC-001-1 the launch link sets an HttpOnly SameSite=Strict session cookie and lands in the library"
+  },
+  {
+    "acceptance": "AC-001-1",
+    "file": "tests/acceptance/ac-001-1.test.mjs",
+    "name": "AC-001-1 a used, unknown or malformed launch link is refused with guidance"
+  },
+  {
+    "acceptance": "AC-001-1",
+    "file": "tests/acceptance/ac-001-1.test.mjs",
+    "name": "AC-001-1 npm run open gives the running app a fresh one-use link without a restart"
+  },
+  {
+    "acceptance": "AC-001-1",
+    "file": "tests/acceptance/ac-001-1.test.mjs",
+    "name": "AC-001-1 npm run open says so and exits 1 when no runtime is running"
+  },
+  {
+    "acceptance": "AC-001-2",
+    "file": "tests/acceptance/ac-001-2.test.mjs",
+    "name": "AC-001-2 a request with a Host other than the app host is refused with host_refused"
+  },
+  {
+    "acceptance": "AC-001-2",
+    "file": "tests/acceptance/ac-001-2.test.mjs",
+    "name": "AC-001-2 a state-changing request with a missing or foreign Origin is refused with origin_refused"
+  },
+  {
+    "acceptance": "AC-001-2",
+    "file": "tests/acceptance/ac-001-2.test.mjs",
+    "name": "AC-001-2 a WebSocket upgrade with a missing or foreign Origin is refused"
+  },
+  {
+    "acceptance": "AC-001-2",
+    "file": "tests/acceptance/ac-001-2.test.mjs",
+    "name": "AC-001-2 every request without a valid session, reads included, gets 401 session_expired with guidance"
+  },
+  {
+    "acceptance": "AC-001-2",
+    "file": "tests/acceptance/ac-001-2.test.mjs",
+    "name": "AC-001-2 the control route needs the control secret from runtime.json, not a session"
+  },
+  {
+    "acceptance": "AC-001-2",
+    "file": "tests/acceptance/ac-001-2.test.mjs",
+    "name": "AC-001-2 no client-supplied path or ID selects a storage location"
+  },
+  {
+    "acceptance": "AC-001-2",
+    "file": "tests/acceptance/ac-001-2.test.mjs",
+    "name": "AC-001-2 a data folder that is not a plain local path is refused at start-up"
+  },
+  {
+    "acceptance": "AC-001-3",
+    "file": "tests/acceptance/ac-001-3.test.mjs",
+    "name": "AC-001-3 importing a valid UTF-8 TXT file returns 202 and the import reaches ready through explicit states"
+  },
+  {
+    "acceptance": "AC-001-3",
+    "file": "tests/acceptance/ac-001-3.test.mjs",
+    "name": "AC-001-3 the library lists the ready book with a filename-derived title, format txt and its content hash"
+  },
+  {
+    "acceptance": "AC-001-3",
+    "file": "tests/acceptance/ac-001-3.test.mjs",
+    "name": "AC-001-3 the title is the file name minus extension, - and _ as spaces, first letter upper-cased, and the name travels percent-encoded"
+  },
+  {
+    "acceptance": "AC-001-3",
+    "file": "tests/acceptance/ac-001-3.test.mjs",
+    "name": "AC-001-3 importing identical content again reports the existing book and creates nothing"
+  },
+  {
+    "acceptance": "AC-001-4",
+    "file": "tests/acceptance/ac-001-4.test.mjs",
+    "name": "AC-001-4 a binary or non-UTF-8 file named .txt fails with a stable error code, and nothing is published or left behind"
+  },
+  {
+    "acceptance": "AC-001-4",
+    "file": "tests/acceptance/ac-001-4.test.mjs",
+    "name": "AC-001-4 a file over the size limit is refused with 413 file_too_large, and nothing is published or left behind"
+  },
+  {
+    "acceptance": "AC-001-4",
+    "file": "tests/acceptance/ac-001-4.test.mjs",
+    "name": "AC-001-4 a rejected file is not reported as a duplicate when it is imported again"
+  },
+  {
+    "acceptance": "AC-001-5",
+    "file": "tests/acceptance/ac-001-5.test.mjs",
+    "name": "AC-001-5 a save is acknowledged with a new revision, and the book returns the same locator after the runtime restarts"
+  },
+  {
+    "acceptance": "AC-001-5",
+    "file": "tests/acceptance/ac-001-5.test.mjs",
+    "name": "AC-001-5 replaying an operation_id with the same body returns the stored result and changes nothing"
+  },
+  {
+    "acceptance": "AC-001-5",
+    "file": "tests/acceptance/ac-001-5.test.mjs",
+    "name": "AC-001-5 a stale expected_revision gets 409 revision_conflict with the current record, and nothing changes"
+  },
+  {
+    "acceptance": "AC-001-5",
+    "file": "tests/acceptance/ac-001-5.test.mjs",
+    "name": "AC-001-5 a locator whose format or content_version does not match the book, or whose offset is out of range, is rejected with 422 invalid_locator"
+  },
+  {
+    "acceptance": "AC-002-1",
+    "file": "tests/acceptance/ac-002-1.test.mjs",
+    "name": "AC-002-1 an English EPUB becomes ready with its package title, author, language, content hash and cover"
+  },
+  {
+    "acceptance": "AC-002-1",
+    "file": "tests/acceptance/ac-002-1.test.mjs",
+    "name": "AC-002-1 an Arabic RTL EPUB and an EPUB 2 with an NCX become ready with their own metadata"
+  },
+  {
+    "acceptance": "AC-002-1",
+    "file": "tests/acceptance/ac-002-1.test.mjs",
+    "name": "AC-002-1 an EPUB with no title or author falls back to the file-name title"
+  },
+  {
+    "acceptance": "AC-002-1",
+    "file": "tests/acceptance/ac-002-1.test.mjs",
+    "name": "AC-002-1 an EPUB whose only encryption is font obfuscation is not DRM and becomes ready"
+  },
+  {
+    "acceptance": "AC-002-1",
+    "file": "tests/acceptance/ac-002-1.test.mjs",
+    "name": "AC-002-1 the prepared hostile EPUB holds no script, handler, unsafe URL, base, refresh, frame, object, embed or remote reference"
+  },
+  {
+    "acceptance": "AC-002-1",
+    "file": "tests/acceptance/ac-002-1.test.mjs",
+    "name": "AC-002-1 importing the same EPUB bytes again reports the existing book"
+  },
+  {
+    "acceptance": "AC-002-2",
+    "file": "tests/acceptance/ac-002-2.test.mjs",
+    "name": "AC-002-2 a text PDF becomes ready with its document title and author, page count and text layer"
+  },
+  {
+    "acceptance": "AC-002-2",
+    "file": "tests/acceptance/ac-002-2.test.mjs",
+    "name": "AC-002-2 an image-only PDF becomes ready, with the file-name title and no text"
+  },
+  {
+    "acceptance": "AC-002-2",
+    "file": "tests/acceptance/ac-002-2.test.mjs",
+    "name": "AC-002-2 importing the same PDF bytes again reports the existing book"
+  },
+  {
+    "acceptance": "AC-002-3",
+    "file": "tests/acceptance/ac-002-3.test.mjs",
+    "name": "AC-002-3 a DRM-marked EPUB (encryption.xml, AES) fails with drm_protected, leaves nothing behind and changes no other book"
+  },
+  {
+    "acceptance": "AC-002-3",
+    "file": "tests/acceptance/ac-002-3.test.mjs",
+    "name": "AC-002-3 a DRM-marked EPUB (rights.xml) fails with drm_protected, leaves nothing behind and changes no other book"
+  },
+  {
+    "acceptance": "AC-002-3",
+    "file": "tests/acceptance/ac-002-3.test.mjs",
+    "name": "AC-002-3 an encrypted PDF fails with encrypted_pdf, leaves nothing behind and changes no other book"
+  },
+  {
+    "acceptance": "AC-002-3",
+    "file": "tests/acceptance/ac-002-3.test.mjs",
+    "name": "AC-002-3 a corrupt PDF fails with corrupt_pdf, leaves nothing behind and changes no other book"
+  },
+  {
+    "acceptance": "AC-002-3",
+    "file": "tests/acceptance/ac-002-3.test.mjs",
+    "name": "AC-002-3 a fixed-layout EPUB fails with unsupported_layout, leaves nothing behind and changes no other book"
+  },
+  {
+    "acceptance": "AC-002-3",
+    "file": "tests/acceptance/ac-002-3.test.mjs",
+    "name": "AC-002-3 an archive with a ../ entry fails with invalid_archive, leaves nothing behind and changes no other book"
+  },
+  {
+    "acceptance": "AC-002-3",
+    "file": "tests/acceptance/ac-002-3.test.mjs",
+    "name": "AC-002-3 an archive with a backslash entry name fails with invalid_archive, leaves nothing behind and changes no other book"
+  },
+  {
+    "acceptance": "AC-002-3",
+    "file": "tests/acceptance/ac-002-3.test.mjs",
+    "name": "AC-002-3 an XML entity declaration fails with invalid_archive, leaves nothing behind and changes no other book"
+  },
+  {
+    "acceptance": "AC-002-3",
+    "file": "tests/acceptance/ac-002-3.test.mjs",
+    "name": "AC-002-3 a file that is not a ZIP fails with invalid_archive, leaves nothing behind and changes no other book"
+  },
+  {
+    "acceptance": "AC-002-3",
+    "file": "tests/acceptance/ac-002-3.test.mjs",
+    "name": "AC-002-3 a ZIP whose mimetype is not EPUB fails with invalid_archive, leaves nothing behind and changes no other book"
+  },
+  {
+    "acceptance": "AC-002-3",
+    "file": "tests/acceptance/ac-002-3.test.mjs",
+    "name": "AC-002-3 an entry over the expansion limits (archive bomb) fails with archive_too_large, leaves nothing behind and changes no other book"
+  },
+  {
+    "acceptance": "AC-002-3",
+    "file": "tests/acceptance/ac-002-3.test.mjs",
+    "name": "AC-002-3 an archive over the entry limit fails with archive_too_large, leaves nothing behind and changes no other book"
+  },
+  {
+    "acceptance": "AC-002-3",
+    "file": "tests/acceptance/ac-002-3.test.mjs",
+    "name": "AC-002-3 an EPUB or PDF over 100 MiB is refused with 413 file_too_large and nothing is published or left behind"
+  },
+  {
+    "acceptance": "AC-002-3",
+    "file": "tests/acceptance/ac-002-3.test.mjs",
+    "name": "AC-002-3 error messages are safe: no paths, file names or book text"
+  },
+  {
+    "acceptance": "AC-002-4",
+    "file": "tests/acceptance/ac-002-4.test.mjs",
+    "name": "AC-002-4 cancelling a running import makes it canceled and removes its folders"
+  },
+  {
+    "acceptance": "AC-002-4",
+    "file": "tests/acceptance/ac-002-4.test.mjs",
+    "name": "AC-002-4 cancelling a queued import makes it canceled while the running one carries on"
+  },
+  {
+    "acceptance": "AC-002-4",
+    "file": "tests/acceptance/ac-002-4.test.mjs",
+    "name": "AC-002-4 a finished import is not cancelable and a rejected or ready one is not retryable"
+  },
+  {
+    "acceptance": "AC-002-4",
+    "file": "tests/acceptance/ac-002-4.test.mjs",
+    "name": "AC-002-4 retrying an import that failed with processing_failed requeues the same book and it becomes ready once"
+  },
+  {
+    "acceptance": "AC-002-5",
+    "file": "tests/acceptance/ac-002-5.test.mjs",
+    "name": "AC-002-5 the content host refuses everything outside /r/<grant>/ and static build assets, and sets no cookie"
+  },
+  {
+    "acceptance": "AC-002-5",
+    "file": "tests/acceptance/ac-002-5.test.mjs",
+    "name": "AC-002-5 a read grant serves the frame and its own book on the content host with the stated headers, never on the app host"
+  },
+  {
+    "acceptance": "AC-002-5",
+    "file": "tests/acceptance/ac-002-5.test.mjs",
+    "name": "AC-002-5 a PDF grant serves the original as book.pdf"
+  },
+  {
+    "acceptance": "AC-002-5",
+    "file": "tests/acceptance/ac-002-5.test.mjs",
+    "name": "AC-002-5 a grant serves only its own book's resources and refuses traversal, encoded escapes and unknown paths"
+  },
+  {
+    "acceptance": "AC-002-5",
+    "file": "tests/acceptance/ac-002-5.test.mjs",
+    "name": "AC-002-5 a deleted grant, a revoked session or a book that is no longer ready gets 404 on the next request"
+  },
+  {
+    "acceptance": "AC-002-5",
+    "file": "tests/acceptance/ac-002-5.test.mjs",
+    "name": "AC-002-5 opening a book needs the app session and Origin like any state-changing request"
+  },
+  {
+    "acceptance": "AC-002-6",
+    "file": "tests/acceptance/ac-002-6.test.mjs",
+    "name": "AC-002-6 an EPUB position is acknowledged after commit and returns unchanged after a restart"
+  },
+  {
+    "acceptance": "AC-002-6",
+    "file": "tests/acceptance/ac-002-6.test.mjs",
+    "name": "AC-002-6 a PDF position is acknowledged after commit and returns unchanged after a restart"
+  },
+  {
+    "acceptance": "AC-002-6",
+    "file": "tests/acceptance/ac-002-6.test.mjs",
+    "name": "AC-002-6 a locator that does not match its book gets 422 invalid_locator and nothing is saved"
+  },
+  {
+    "acceptance": "AC-002-6",
+    "file": "tests/acceptance/ac-002-6.test.mjs",
+    "name": "AC-002-6 reader preferences are saved with revisions, refuse a stale revision and survive a restart"
+  },
+  {
+    "acceptance": "AC-002-6",
+    "file": "tests/acceptance/ac-002-6.test.mjs",
+    "name": "AC-002-6 the per-book direction override is saved with a revision and survives a restart"
+  },
+  {
+    "acceptance": "AC-002-7",
+    "file": "tests/acceptance/ac-002-7.test.mjs",
+    "name": "AC-002-7 [chrome] an EPUB opens in a frame on the content origin that cannot reach the app API or its cookie"
+  },
+  {
+    "acceptance": "AC-002-7",
+    "file": "tests/acceptance/ac-002-7.test.mjs",
+    "name": "AC-002-7 [chrome] a hostile EPUB runs no script and loads nothing remote"
+  },
+  {
+    "acceptance": "AC-002-7",
+    "file": "tests/acceptance/ac-002-7.test.mjs",
+    "name": "AC-002-7 [chrome] the contents panel jumps to a chapter and the position is saved there"
+  },
+  {
+    "acceptance": "AC-002-7",
+    "file": "tests/acceptance/ac-002-7.test.mjs",
+    "name": "AC-002-7 [chrome] appearance changes keep the same passage and leave the saved position unchanged"
+  },
+  {
+    "acceptance": "AC-002-7",
+    "file": "tests/acceptance/ac-002-7.test.mjs",
+    "name": "AC-002-7 [chrome] the Arabic EPUB reads right to left and the direction override applies"
+  },
+  {
+    "acceptance": "AC-002-7",
+    "file": "tests/acceptance/ac-002-7.test.mjs",
+    "name": "AC-002-7 [chrome] reloading reopens the EPUB at the saved passage"
+  },
+  {
+    "acceptance": "AC-002-7",
+    "file": "tests/acceptance/ac-002-7.test.mjs",
+    "name": "AC-002-7 [chrome] every reader control is reachable by keyboard and nothing scrolls sideways at 360 px"
+  },
+  {
+    "acceptance": "AC-002-7",
+    "file": "tests/acceptance/ac-002-7.test.mjs",
+    "name": "AC-002-7 [msedge] an EPUB opens in a frame on the content origin that cannot reach the app API or its cookie"
+  },
+  {
+    "acceptance": "AC-002-7",
+    "file": "tests/acceptance/ac-002-7.test.mjs",
+    "name": "AC-002-7 [msedge] a hostile EPUB runs no script and loads nothing remote"
+  },
+  {
+    "acceptance": "AC-002-7",
+    "file": "tests/acceptance/ac-002-7.test.mjs",
+    "name": "AC-002-7 [msedge] the contents panel jumps to a chapter and the position is saved there"
+  },
+  {
+    "acceptance": "AC-002-7",
+    "file": "tests/acceptance/ac-002-7.test.mjs",
+    "name": "AC-002-7 [msedge] appearance changes keep the same passage and leave the saved position unchanged"
+  },
+  {
+    "acceptance": "AC-002-7",
+    "file": "tests/acceptance/ac-002-7.test.mjs",
+    "name": "AC-002-7 [msedge] the Arabic EPUB reads right to left and the direction override applies"
+  },
+  {
+    "acceptance": "AC-002-7",
+    "file": "tests/acceptance/ac-002-7.test.mjs",
+    "name": "AC-002-7 [msedge] reloading reopens the EPUB at the saved passage"
+  },
+  {
+    "acceptance": "AC-002-7",
+    "file": "tests/acceptance/ac-002-7.test.mjs",
+    "name": "AC-002-7 [msedge] every reader control is reachable by keyboard and nothing scrolls sideways at 360 px"
+  },
+  {
+    "acceptance": "AC-002-8",
+    "file": "tests/acceptance/ac-002-8.test.mjs",
+    "name": "AC-002-8 [chrome] page entry and the outline move through the PDF and the page is saved"
+  },
+  {
+    "acceptance": "AC-002-8",
+    "file": "tests/acceptance/ac-002-8.test.mjs",
+    "name": "AC-002-8 [chrome] zoom in, zoom out, fit width and fit page change the page size"
+  },
+  {
+    "acceptance": "AC-002-8",
+    "file": "tests/acceptance/ac-002-8.test.mjs",
+    "name": "AC-002-8 [chrome] the PDF reader offers no text-size or font control"
+  },
+  {
+    "acceptance": "AC-002-8",
+    "file": "tests/acceptance/ac-002-8.test.mjs",
+    "name": "AC-002-8 [chrome] an image-only PDF opens and says it has no selectable text"
+  },
+  {
+    "acceptance": "AC-002-8",
+    "file": "tests/acceptance/ac-002-8.test.mjs",
+    "name": "AC-002-8 [chrome] reloading reopens the PDF at the saved page and position"
+  },
+  {
+    "acceptance": "AC-002-8",
+    "file": "tests/acceptance/ac-002-8.test.mjs",
+    "name": "AC-002-8 [chrome] the PDF reader works at 360 px without sideways scrolling of the page"
+  },
+  {
+    "acceptance": "AC-002-8",
+    "file": "tests/acceptance/ac-002-8.test.mjs",
+    "name": "AC-002-8 [msedge] page entry and the outline move through the PDF and the page is saved"
+  },
+  {
+    "acceptance": "AC-002-8",
+    "file": "tests/acceptance/ac-002-8.test.mjs",
+    "name": "AC-002-8 [msedge] zoom in, zoom out, fit width and fit page change the page size"
+  },
+  {
+    "acceptance": "AC-002-8",
+    "file": "tests/acceptance/ac-002-8.test.mjs",
+    "name": "AC-002-8 [msedge] the PDF reader offers no text-size or font control"
+  },
+  {
+    "acceptance": "AC-002-8",
+    "file": "tests/acceptance/ac-002-8.test.mjs",
+    "name": "AC-002-8 [msedge] an image-only PDF opens and says it has no selectable text"
+  },
+  {
+    "acceptance": "AC-002-8",
+    "file": "tests/acceptance/ac-002-8.test.mjs",
+    "name": "AC-002-8 [msedge] reloading reopens the PDF at the saved page and position"
+  },
+  {
+    "acceptance": "AC-002-8",
+    "file": "tests/acceptance/ac-002-8.test.mjs",
+    "name": "AC-002-8 [msedge] the PDF reader works at 360 px without sideways scrolling of the page"
+  },
+  {
+    "acceptance": "AC-003-1",
+    "file": "tests/acceptance/ac-003-1.test.mjs",
+    "name": "AC-003-1 bookmarks in a TXT, an EPUB and a PDF book are created, listed in reading order, renamed and deleted, and the list survives a restart"
+  },
+  {
+    "acceptance": "AC-003-1",
+    "file": "tests/acceptance/ac-003-1.test.mjs",
+    "name": "AC-003-1 the bookmark list pages in reading order with its cursor"
+  },
+  {
+    "acceptance": "AC-003-1",
+    "file": "tests/acceptance/ac-003-1.test.mjs",
+    "name": "AC-003-1 replaying a bookmark create with the same operation_id returns the same bookmark and makes no second one"
+  },
+  {
+    "acceptance": "AC-003-1",
+    "file": "tests/acceptance/ac-003-1.test.mjs",
+    "name": "AC-003-1 a bookmark locator that does not match its book gets 422 invalid_locator and nothing is saved"
+  },
+  {
+    "acceptance": "AC-003-1",
+    "file": "tests/acceptance/ac-003-1.test.mjs",
+    "name": "AC-003-1 a bookmark label over 200 characters is refused on create and on rename, and one of 200 is kept"
+  },
+  {
+    "acceptance": "AC-003-2",
+    "file": "tests/acceptance/ac-003-2.test.mjs",
+    "name": "AC-003-2 highlights on TXT and EPUB ranges are created, listed in reading order, recoloured, annotated and deleted, and the list survives a restart"
+  },
+  {
+    "acceptance": "AC-003-2",
+    "file": "tests/acceptance/ac-003-2.test.mjs",
+    "name": "AC-003-2 note text with markup, and Arabic quotes and notes, are returned exactly as sent"
+  },
+  {
+    "acceptance": "AC-003-2",
+    "file": "tests/acceptance/ac-003-2.test.mjs",
+    "name": "AC-003-2 an invalid highlight is refused and nothing is saved"
+  },
+  {
+    "acceptance": "AC-003-2",
+    "file": "tests/acceptance/ac-003-2.test.mjs",
+    "name": "AC-003-2 a highlight on a PDF book gets 422 unsupported_annotation and the book has none"
+  },
+  {
+    "acceptance": "AC-003-3",
+    "file": "tests/acceptance/ac-003-3.test.mjs",
+    "name": "AC-003-3 a stale bookmark rename or delete gets 409 revision_conflict with the current bookmark and changes nothing"
+  },
+  {
+    "acceptance": "AC-003-3",
+    "file": "tests/acceptance/ac-003-3.test.mjs",
+    "name": "AC-003-3 a stale highlight note edit, colour change or delete gets 409 revision_conflict with the current highlight and changes nothing"
+  },
+  {
+    "acceptance": "AC-003-3",
+    "file": "tests/acceptance/ac-003-3.test.mjs",
+    "name": "AC-003-3 an update or delete of a deleted bookmark or highlight gets 409 record_deleted and does not revive it, after a restart too"
+  },
+  {
+    "acceptance": "AC-003-3",
+    "file": "tests/acceptance/ac-003-3.test.mjs",
+    "name": "AC-003-3 a replayed bookmark or highlight create, update or delete returns its original answer and applies once"
+  },
+  {
+    "acceptance": "AC-003-3",
+    "file": "tests/acceptance/ac-003-3.test.mjs",
+    "name": "AC-003-3 two creates with different operation_ids make two bookmarks or two highlights"
+  },
+  {
+    "acceptance": "AC-003-4",
+    "file": "tests/acceptance/ac-003-4.test.mjs",
+    "name": "AC-003-4 [chrome] a TXT bookmark is added, listed, renamed, gone to, deleted and restored with Undo, and still listed after a reload, by keyboard with visible focus at 1280 px"
+  },
+  {
+    "acceptance": "AC-003-4",
+    "file": "tests/acceptance/ac-003-4.test.mjs",
+    "name": "AC-003-4 [chrome] a TXT bookmark is added, listed, renamed, gone to, deleted and restored with Undo, and still listed after a reload, by pointer at 360 px with the panel as a sheet"
+  },
+  {
+    "acceptance": "AC-003-4",
+    "file": "tests/acceptance/ac-003-4.test.mjs",
+    "name": "AC-003-4 [chrome] a EPUB bookmark is added, listed, renamed, gone to, deleted and restored with Undo, and still listed after a reload, by keyboard with visible focus at 1280 px"
+  },
+  {
+    "acceptance": "AC-003-4",
+    "file": "tests/acceptance/ac-003-4.test.mjs",
+    "name": "AC-003-4 [chrome] a EPUB bookmark is added, listed, renamed, gone to, deleted and restored with Undo, and still listed after a reload, by pointer at 360 px with the panel as a sheet"
+  },
+  {
+    "acceptance": "AC-003-4",
+    "file": "tests/acceptance/ac-003-4.test.mjs",
+    "name": "AC-003-4 [chrome] a PDF bookmark is added, listed, renamed, gone to, deleted and restored with Undo, and still listed after a reload, by keyboard with visible focus at 1280 px"
+  },
+  {
+    "acceptance": "AC-003-4",
+    "file": "tests/acceptance/ac-003-4.test.mjs",
+    "name": "AC-003-4 [chrome] a PDF bookmark is added, listed, renamed, gone to, deleted and restored with Undo, and still listed after a reload, by pointer at 360 px with the panel as a sheet"
+  },
+  {
+    "acceptance": "AC-003-4",
+    "file": "tests/acceptance/ac-003-4.test.mjs",
+    "name": "AC-003-4 [msedge] a TXT bookmark is added, listed, renamed, gone to, deleted and restored with Undo, and still listed after a reload, by keyboard with visible focus at 1280 px"
+  },
+  {
+    "acceptance": "AC-003-4",
+    "file": "tests/acceptance/ac-003-4.test.mjs",
+    "name": "AC-003-4 [msedge] a TXT bookmark is added, listed, renamed, gone to, deleted and restored with Undo, and still listed after a reload, by pointer at 360 px with the panel as a sheet"
+  },
+  {
+    "acceptance": "AC-003-4",
+    "file": "tests/acceptance/ac-003-4.test.mjs",
+    "name": "AC-003-4 [msedge] a EPUB bookmark is added, listed, renamed, gone to, deleted and restored with Undo, and still listed after a reload, by keyboard with visible focus at 1280 px"
+  },
+  {
+    "acceptance": "AC-003-4",
+    "file": "tests/acceptance/ac-003-4.test.mjs",
+    "name": "AC-003-4 [msedge] a EPUB bookmark is added, listed, renamed, gone to, deleted and restored with Undo, and still listed after a reload, by pointer at 360 px with the panel as a sheet"
+  },
+  {
+    "acceptance": "AC-003-4",
+    "file": "tests/acceptance/ac-003-4.test.mjs",
+    "name": "AC-003-4 [msedge] a PDF bookmark is added, listed, renamed, gone to, deleted and restored with Undo, and still listed after a reload, by keyboard with visible focus at 1280 px"
+  },
+  {
+    "acceptance": "AC-003-4",
+    "file": "tests/acceptance/ac-003-4.test.mjs",
+    "name": "AC-003-4 [msedge] a PDF bookmark is added, listed, renamed, gone to, deleted and restored with Undo, and still listed after a reload, by pointer at 360 px with the panel as a sheet"
+  },
+  {
+    "acceptance": "AC-003-5",
+    "file": "tests/acceptance/ac-003-5.test.mjs",
+    "name": "AC-003-5 [chrome] in the TXT book at 1280 px, a selection shows the highlight bar, Cancel saves nothing, a colour and a note are saved, listed, filtered and gone to from the Notes panel, and stay on their passages after a text size change, a page width change and a reload"
+  },
+  {
+    "acceptance": "AC-003-5",
+    "file": "tests/acceptance/ac-003-5.test.mjs",
+    "name": "AC-003-5 [chrome] in the TXT book at 360 px, a selection shows the highlight bar, Cancel saves nothing, a colour and a note are saved, listed, filtered and gone to from the Notes panel, and stay on their passages after a text size change, a page width change and a reload"
+  },
+  {
+    "acceptance": "AC-003-5",
+    "file": "tests/acceptance/ac-003-5.test.mjs",
+    "name": "AC-003-5 [chrome] in the EPUB book at 1280 px, a selection shows the highlight bar, Cancel saves nothing, a colour and a note are saved, listed, filtered and gone to from the Notes panel, and stay on their passages after a text size change, a page width change and a reload"
+  },
+  {
+    "acceptance": "AC-003-5",
+    "file": "tests/acceptance/ac-003-5.test.mjs",
+    "name": "AC-003-5 [chrome] in the EPUB book at 360 px, a selection shows the highlight bar, Cancel saves nothing, a colour and a note are saved, listed, filtered and gone to from the Notes panel, and stay on their passages after a text size change, a page width change and a reload"
+  },
+  {
+    "acceptance": "AC-003-5",
+    "file": "tests/acceptance/ac-003-5.test.mjs",
+    "name": "AC-003-5 [chrome] in the Arabic EPUB book at 1280 px, a selection shows the highlight bar, Cancel saves nothing, a colour and a note are saved, listed, filtered and gone to from the Notes panel, and stay on their passages after a text size change, a page width change and a reload"
+  },
+  {
+    "acceptance": "AC-003-5",
+    "file": "tests/acceptance/ac-003-5.test.mjs",
+    "name": "AC-003-5 [chrome] in the Arabic EPUB book at 360 px, a selection shows the highlight bar, Cancel saves nothing, a colour and a note are saved, listed, filtered and gone to from the Notes panel, and stay on their passages after a text size change, a page width change and a reload"
+  },
+  {
+    "acceptance": "AC-003-5",
+    "file": "tests/acceptance/ac-003-5.test.mjs",
+    "name": "AC-003-5 [chrome] a highlight whose quote is not in the book is listed as Passage not found and drawn nowhere, not even at its stored offsets (I19)"
+  },
+  {
+    "acceptance": "AC-003-5",
+    "file": "tests/acceptance/ac-003-5.test.mjs",
+    "name": "AC-003-5 [chrome] a PDF book shows no highlight bar for a selection, and its Notes panel says highlights and notes are not available for PDF books yet"
+  },
+  {
+    "acceptance": "AC-003-5",
+    "file": "tests/acceptance/ac-003-5.test.mjs",
+    "name": "AC-003-5 [msedge] in the TXT book at 1280 px, a selection shows the highlight bar, Cancel saves nothing, a colour and a note are saved, listed, filtered and gone to from the Notes panel, and stay on their passages after a text size change, a page width change and a reload"
+  },
+  {
+    "acceptance": "AC-003-5",
+    "file": "tests/acceptance/ac-003-5.test.mjs",
+    "name": "AC-003-5 [msedge] in the TXT book at 360 px, a selection shows the highlight bar, Cancel saves nothing, a colour and a note are saved, listed, filtered and gone to from the Notes panel, and stay on their passages after a text size change, a page width change and a reload"
+  },
+  {
+    "acceptance": "AC-003-5",
+    "file": "tests/acceptance/ac-003-5.test.mjs",
+    "name": "AC-003-5 [msedge] in the EPUB book at 1280 px, a selection shows the highlight bar, Cancel saves nothing, a colour and a note are saved, listed, filtered and gone to from the Notes panel, and stay on their passages after a text size change, a page width change and a reload"
+  },
+  {
+    "acceptance": "AC-003-5",
+    "file": "tests/acceptance/ac-003-5.test.mjs",
+    "name": "AC-003-5 [msedge] in the EPUB book at 360 px, a selection shows the highlight bar, Cancel saves nothing, a colour and a note are saved, listed, filtered and gone to from the Notes panel, and stay on their passages after a text size change, a page width change and a reload"
+  },
+  {
+    "acceptance": "AC-003-5",
+    "file": "tests/acceptance/ac-003-5.test.mjs",
+    "name": "AC-003-5 [msedge] in the Arabic EPUB book at 1280 px, a selection shows the highlight bar, Cancel saves nothing, a colour and a note are saved, listed, filtered and gone to from the Notes panel, and stay on their passages after a text size change, a page width change and a reload"
+  },
+  {
+    "acceptance": "AC-003-5",
+    "file": "tests/acceptance/ac-003-5.test.mjs",
+    "name": "AC-003-5 [msedge] in the Arabic EPUB book at 360 px, a selection shows the highlight bar, Cancel saves nothing, a colour and a note are saved, listed, filtered and gone to from the Notes panel, and stay on their passages after a text size change, a page width change and a reload"
+  },
+  {
+    "acceptance": "AC-003-5",
+    "file": "tests/acceptance/ac-003-5.test.mjs",
+    "name": "AC-003-5 [msedge] a highlight whose quote is not in the book is listed as Passage not found and drawn nowhere, not even at its stored offsets (I19)"
+  },
+  {
+    "acceptance": "AC-003-5",
+    "file": "tests/acceptance/ac-003-5.test.mjs",
+    "name": "AC-003-5 [msedge] a PDF book shows no highlight bar for a selection, and its Notes panel says highlights and notes are not available for PDF books yet"
+  },
+  {
+    "acceptance": "AC-003-6",
+    "file": "tests/acceptance/ac-003-6.test.mjs",
+    "name": "AC-003-6 [chrome] searching a TXT book at 1280 px shows the count and results in context, choosing a result, Next and Previous move to each match and mark it, no match says so, and no position is saved until the reader moves"
+  },
+  {
+    "acceptance": "AC-003-6",
+    "file": "tests/acceptance/ac-003-6.test.mjs",
+    "name": "AC-003-6 [chrome] searching a TXT book at 360 px shows the count and results in context without sideways scrolling, choosing a result, Next and Previous move to each match, no match says so, and no position is saved until the reader moves"
+  },
+  {
+    "acceptance": "AC-003-6",
+    "file": "tests/acceptance/ac-003-6.test.mjs",
+    "name": "AC-003-6 [chrome] searching an EPUB book at 1280 px shows the count and results in context, choosing a result, Next and Previous move to each match and mark it, no match says so, and no position is saved until the reader moves"
+  },
+  {
+    "acceptance": "AC-003-6",
+    "file": "tests/acceptance/ac-003-6.test.mjs",
+    "name": "AC-003-6 [chrome] searching an EPUB book at 360 px shows the count and results in context without sideways scrolling, choosing a result, Next and Previous move to each match, no match says so, and no position is saved until the reader moves"
+  },
+  {
+    "acceptance": "AC-003-6",
+    "file": "tests/acceptance/ac-003-6.test.mjs",
+    "name": "AC-003-6 [chrome] searching a PDF book at 1280 px shows the count and results in context, choosing a result, Next and Previous move to each match and mark it, no match says so, and no position is saved until the reader moves"
+  },
+  {
+    "acceptance": "AC-003-6",
+    "file": "tests/acceptance/ac-003-6.test.mjs",
+    "name": "AC-003-6 [chrome] searching a PDF book at 360 px shows the count and results in context without sideways scrolling, choosing a result, Next and Previous move to each match, no match says so, and no position is saved until the reader moves"
+  },
+  {
+    "acceptance": "AC-003-6",
+    "file": "tests/acceptance/ac-003-6.test.mjs",
+    "name": "AC-003-6 [chrome] in the Arabic EPUB, a query without diacritics or tatweel finds the words written with them"
+  },
+  {
+    "acceptance": "AC-003-6",
+    "file": "tests/acceptance/ac-003-6.test.mjs",
+    "name": "AC-003-6 [chrome] in the Arabic TXT, a query without diacritics or tatweel finds the words written with them"
+  },
+  {
+    "acceptance": "AC-003-6",
+    "file": "tests/acceptance/ac-003-6.test.mjs",
+    "name": "AC-003-6 [chrome] a search of the largest fixture runs while the reader scrolls, and typing a new query or closing the search cancels it"
+  },
+  {
+    "acceptance": "AC-003-6",
+    "file": "tests/acceptance/ac-003-6.test.mjs",
+    "name": "AC-003-6 [chrome] an image-only PDF says it has no searchable text"
+  },
+  {
+    "acceptance": "AC-003-6",
+    "file": "tests/acceptance/ac-003-6.test.mjs",
+    "name": "AC-003-6 [msedge] searching a TXT book at 1280 px shows the count and results in context, choosing a result, Next and Previous move to each match and mark it, no match says so, and no position is saved until the reader moves"
+  },
+  {
+    "acceptance": "AC-003-6",
+    "file": "tests/acceptance/ac-003-6.test.mjs",
+    "name": "AC-003-6 [msedge] searching a TXT book at 360 px shows the count and results in context without sideways scrolling, choosing a result, Next and Previous move to each match, no match says so, and no position is saved until the reader moves"
+  },
+  {
+    "acceptance": "AC-003-6",
+    "file": "tests/acceptance/ac-003-6.test.mjs",
+    "name": "AC-003-6 [msedge] searching an EPUB book at 1280 px shows the count and results in context, choosing a result, Next and Previous move to each match and mark it, no match says so, and no position is saved until the reader moves"
+  },
+  {
+    "acceptance": "AC-003-6",
+    "file": "tests/acceptance/ac-003-6.test.mjs",
+    "name": "AC-003-6 [msedge] searching an EPUB book at 360 px shows the count and results in context without sideways scrolling, choosing a result, Next and Previous move to each match, no match says so, and no position is saved until the reader moves"
+  },
+  {
+    "acceptance": "AC-003-6",
+    "file": "tests/acceptance/ac-003-6.test.mjs",
+    "name": "AC-003-6 [msedge] searching a PDF book at 1280 px shows the count and results in context, choosing a result, Next and Previous move to each match and mark it, no match says so, and no position is saved until the reader moves"
+  },
+  {
+    "acceptance": "AC-003-6",
+    "file": "tests/acceptance/ac-003-6.test.mjs",
+    "name": "AC-003-6 [msedge] searching a PDF book at 360 px shows the count and results in context without sideways scrolling, choosing a result, Next and Previous move to each match, no match says so, and no position is saved until the reader moves"
+  },
+  {
+    "acceptance": "AC-003-6",
+    "file": "tests/acceptance/ac-003-6.test.mjs",
+    "name": "AC-003-6 [msedge] in the Arabic EPUB, a query without diacritics or tatweel finds the words written with them"
+  },
+  {
+    "acceptance": "AC-003-6",
+    "file": "tests/acceptance/ac-003-6.test.mjs",
+    "name": "AC-003-6 [msedge] in the Arabic TXT, a query without diacritics or tatweel finds the words written with them"
+  },
+  {
+    "acceptance": "AC-003-6",
+    "file": "tests/acceptance/ac-003-6.test.mjs",
+    "name": "AC-003-6 [msedge] a search of the largest fixture runs while the reader scrolls, and typing a new query or closing the search cancels it"
+  },
+  {
+    "acceptance": "AC-003-6",
+    "file": "tests/acceptance/ac-003-6.test.mjs",
+    "name": "AC-003-6 [msedge] an image-only PDF says it has no searchable text"
+  },
+  {
+    "acceptance": "AC-003-7",
+    "file": "tests/acceptance/ac-003-7.test.mjs",
+    "name": "AC-003-7 [chrome] at 1280 px, in an EPUB a footnote shows its note in a dialog without moving the reader or saving a position, a link to another site opens only after the app asks, and an internal link moves to another chapter and Back to where you were returns, by keyboard where the app's controls are used"
+  },
+  {
+    "acceptance": "AC-003-7",
+    "file": "tests/acceptance/ac-003-7.test.mjs",
+    "name": "AC-003-7 [chrome] at 360 px, in an EPUB a footnote shows its note in a dialog without moving the reader or saving a position, a link to another site opens only after the app asks, and an internal link moves to another chapter and Back to where you were returns, by pointer"
+  },
+  {
+    "acceptance": "AC-003-7",
+    "file": "tests/acceptance/ac-003-7.test.mjs",
+    "name": "AC-003-7 [msedge] at 1280 px, in an EPUB a footnote shows its note in a dialog without moving the reader or saving a position, a link to another site opens only after the app asks, and an internal link moves to another chapter and Back to where you were returns, by keyboard where the app's controls are used"
+  },
+  {
+    "acceptance": "AC-003-7",
+    "file": "tests/acceptance/ac-003-7.test.mjs",
+    "name": "AC-003-7 [msedge] at 360 px, in an EPUB a footnote shows its note in a dialog without moving the reader or saving a position, a link to another site opens only after the app asks, and an internal link moves to another chapter and Back to where you were returns, by pointer"
+  },
+  {
+    "acceptance": "AC-003-8",
+    "file": "tests/acceptance/ac-003-8.test.mjs",
+    "name": "AC-003-8 [chrome] two tabs of an EPUB book at 1280 px: a note edited in both shows the tab that saves second both versions with when and where each was made, a reload keeps its unsaved note, Keep both leaves two highlights with the two notes, and Keep this tab's version and Keep the other version leave one"
+  },
+  {
+    "acceptance": "AC-003-8",
+    "file": "tests/acceptance/ac-003-8.test.mjs",
+    "name": "AC-003-8 [chrome] two tabs of a TXT book at 360 px: a note edited in both shows the tab that saves second both versions with when and where each was made, a reload keeps its unsaved note, Keep both leaves two highlights with the two notes, and Keep this tab's version and Keep the other version leave one"
+  },
+  {
+    "acceptance": "AC-003-8",
+    "file": "tests/acceptance/ac-003-8.test.mjs",
+    "name": "AC-003-8 [chrome] two tabs of a TXT book at 1280 px: reading positions move to the latest tab's without a prompt, a bookmark renamed in both offers the two choices, and a bookmark or highlight deleted in one tab is not revived by the other"
+  },
+  {
+    "acceptance": "AC-003-8",
+    "file": "tests/acceptance/ac-003-8.test.mjs",
+    "name": "AC-003-8 [chrome] two tabs of an EPUB book at 360 px: reading positions move to the latest tab's without a prompt, a bookmark renamed in both offers the two choices, and a bookmark or highlight deleted in one tab is not revived by the other"
+  },
+  {
+    "acceptance": "AC-003-8",
+    "file": "tests/acceptance/ac-003-8.test.mjs",
+    "name": "AC-003-8 [msedge] two tabs of an EPUB book at 1280 px: a note edited in both shows the tab that saves second both versions with when and where each was made, a reload keeps its unsaved note, Keep both leaves two highlights with the two notes, and Keep this tab's version and Keep the other version leave one"
+  },
+  {
+    "acceptance": "AC-003-8",
+    "file": "tests/acceptance/ac-003-8.test.mjs",
+    "name": "AC-003-8 [msedge] two tabs of a TXT book at 360 px: a note edited in both shows the tab that saves second both versions with when and where each was made, a reload keeps its unsaved note, Keep both leaves two highlights with the two notes, and Keep this tab's version and Keep the other version leave one"
+  },
+  {
+    "acceptance": "AC-003-8",
+    "file": "tests/acceptance/ac-003-8.test.mjs",
+    "name": "AC-003-8 [msedge] two tabs of a TXT book at 1280 px: reading positions move to the latest tab's without a prompt, a bookmark renamed in both offers the two choices, and a bookmark or highlight deleted in one tab is not revived by the other"
+  },
+  {
+    "acceptance": "AC-003-8",
+    "file": "tests/acceptance/ac-003-8.test.mjs",
+    "name": "AC-003-8 [msedge] two tabs of an EPUB book at 360 px: reading positions move to the latest tab's without a prompt, a bookmark renamed in both offers the two choices, and a bookmark or highlight deleted in one tab is not revived by the other"
+  },
+  {
+    "acceptance": "AC-004-1",
+    "file": "tests/acceptance/ac-004-1.test.mjs",
+    "name": "AC-004-1 title, author, status and favourite are changed on the revision they name, put back with null, and survive a restart"
+  },
+  {
+    "acceptance": "AC-004-1",
+    "file": "tests/acceptance/ac-004-1.test.mjs",
+    "name": "AC-004-1 a change on a stale revision gets 409 revision_conflict with the current book and changes nothing"
+  },
+  {
+    "acceptance": "AC-004-1",
+    "file": "tests/acceptance/ac-004-1.test.mjs",
+    "name": "AC-004-1 a replay with the same operation_id returns the same answer and applies once, after a restart too"
+  },
+  {
+    "acceptance": "AC-004-1",
+    "file": "tests/acceptance/ac-004-1.test.mjs",
+    "name": "AC-004-1 a title of 0 or over 500 characters, an author over 500 and text with control characters get 422 and change nothing"
+  },
+  {
+    "acceptance": "AC-004-1",
+    "file": "tests/acceptance/ac-004-1.test.mjs",
+    "name": "AC-004-1 opening a To Read book makes it Reading, opening a Finished book leaves it Finished, and a position at the end does not finish a book"
+  },
+  {
+    "acceptance": "AC-004-2",
+    "file": "tests/acceptance/ac-004-2.test.mjs",
+    "name": "AC-004-2 a collection is created, listed with its book count by name, renamed on its revision and deleted"
+  },
+  {
+    "acceptance": "AC-004-2",
+    "file": "tests/acceptance/ac-004-2.test.mjs",
+    "name": "AC-004-2 a second collection whose name differs only in case gets 409 name_taken"
+  },
+  {
+    "acceptance": "AC-004-2",
+    "file": "tests/acceptance/ac-004-2.test.mjs",
+    "name": "AC-004-2 a stale revision on a rename or a delete gets 409 revision_conflict and changes nothing"
+  },
+  {
+    "acceptance": "AC-004-2",
+    "file": "tests/acceptance/ac-004-2.test.mjs",
+    "name": "AC-004-2 a book is added to two collections and removed from one, repeats change nothing, and deleting a collection leaves the books as they were"
+  },
+  {
+    "acceptance": "AC-004-2",
+    "file": "tests/acceptance/ac-004-2.test.mjs",
+    "name": "AC-004-2 the 201st collection gets 422 limit_reached"
+  },
+  {
+    "acceptance": "AC-004-2",
+    "file": "tests/acceptance/ac-004-2.test.mjs",
+    "name": "AC-004-2 after a restart the collections and their members are the same"
+  },
+  {
+    "acceptance": "AC-004-3",
+    "file": "tests/acceptance/ac-004-3.test.mjs",
+    "name": "AC-004-3 the list holds ready books only, each with title, author, format, status, favourite, progress and collections"
+  },
+  {
+    "acceptance": "AC-004-3",
+    "file": "tests/acceptance/ac-004-3.test.mjs",
+    "name": "AC-004-3 q matches the shown title or author ignoring case, Arabic diacritics and tatweel, and follows an edit"
+  },
+  {
+    "acceptance": "AC-004-3",
+    "file": "tests/acceptance/ac-004-3.test.mjs",
+    "name": "AC-004-3 Continue Reading, Favorites, a collection and the format and status filters combine with each other and with q"
+  },
+  {
+    "acceptance": "AC-004-3",
+    "file": "tests/acceptance/ac-004-3.test.mjs",
+    "name": "AC-004-3 an unknown parameter value gets 422 invalid_request and a cursor from another query gets 422 invalid_cursor"
+  },
+  {
+    "acceptance": "AC-004-3",
+    "file": "tests/acceptance/ac-004-3.test.mjs",
+    "name": "AC-004-3 each sort orders the list and pages through the whole result with its cursor, no book missing or repeated"
+  },
+  {
+    "acceptance": "AC-004-3",
+    "file": "tests/acceptance/ac-004-3.test.mjs",
+    "name": "AC-004-3 a book edited between two pages is never missing, and no other book is repeated"
+  },
+  {
+    "acceptance": "AC-004-4",
+    "file": "tests/acceptance/ac-004-4.test.mjs",
+    "name": "AC-004-4 DELETE answers 202 and the book disappears at once from every list, view and count, and everything that reaches it answers 404"
+  },
+  {
+    "acceptance": "AC-004-4",
+    "file": "tests/acceptance/ac-004-4.test.mjs",
+    "name": "AC-004-4 once cleanup finishes the folder, resources, reading state, bookmarks, highlights with their tombstones and memberships are gone, and the collections remain"
+  },
+  {
+    "acceptance": "AC-004-4",
+    "file": "tests/acceptance/ac-004-4.test.mjs",
+    "name": "AC-004-4 a replayed delete gets the same answer, before and after the cleanup, and a new delete of the book gets 404"
+  },
+  {
+    "acceptance": "AC-004-4",
+    "file": "tests/acceptance/ac-004-4.test.mjs",
+    "name": "AC-004-4 deleting a book whose import is not finished gets 409 book_busy and the import carries on"
+  },
+  {
+    "acceptance": "AC-004-4",
+    "file": "tests/acceptance/ac-004-4.test.mjs",
+    "name": "AC-004-4 importing the same file again makes a new book with no bookmarks, highlights or position"
+  },
+  {
+    "acceptance": "AC-004-4",
+    "file": "tests/acceptance/ac-004-4.test.mjs",
+    "name": "AC-004-4 a runtime stopped after the delete and before cleanup finishes resumes it at the next start, and the book never reappears"
+  },
+  {
+    "acceptance": "AC-004-4",
+    "file": "tests/acceptance/ac-004-4.test.mjs",
+    "name": "AC-004-4 a file held open during cleanup leaves the deletion failed with cleanup_failed, hidden, and Retry completes it"
+  },
+  {
+    "acceptance": "AC-004-4",
+    "file": "tests/acceptance/ac-004-4.test.mjs",
+    "name": "AC-004-4 a deletion that failed on a held file is completed by the next start"
+  },
+  {
+    "acceptance": "AC-004-5",
+    "file": "tests/acceptance/ac-004-5.test.mjs",
+    "name": "AC-004-5 [chrome] at 1280 px, the library shows the sidebar views, keeps grid or list and the sort after a reload and a restart, lists each view's books, searches, filters, sorts, and clears a search with no match, by keyboard"
+  },
+  {
+    "acceptance": "AC-004-5",
+    "file": "tests/acceptance/ac-004-5.test.mjs",
+    "name": "AC-004-5 [chrome] at 360 px, the library shows the sidebar views in a drawer, keeps grid or list and the sort after a reload and a restart, lists each view's books, searches, filters, sorts, and clears a search with no match, by keyboard, without scrolling sideways"
+  },
+  {
+    "acceptance": "AC-004-5",
+    "file": "tests/acceptance/ac-004-5.test.mjs",
+    "name": "AC-004-5 [msedge] at 1280 px, the library shows the sidebar views, keeps grid or list and the sort after a reload and a restart, lists each view's books, searches, filters, sorts, and clears a search with no match, by keyboard"
+  },
+  {
+    "acceptance": "AC-004-5",
+    "file": "tests/acceptance/ac-004-5.test.mjs",
+    "name": "AC-004-5 [msedge] at 360 px, the library shows the sidebar views in a drawer, keeps grid or list and the sort after a reload and a restart, lists each view's books, searches, filters, sorts, and clears a search with no match, by keyboard, without scrolling sideways"
+  },
+  {
+    "acceptance": "AC-004-6",
+    "file": "tests/acceptance/ac-004-6.test.mjs",
+    "name": "AC-004-6 [chrome] at 1280 px, the reader edits a book's details, restores the file's values, sets Finished and a favourite, and organises it into two collections, one renamed and one deleted, with every dialog trapping focus and returning it, by keyboard"
+  },
+  {
+    "acceptance": "AC-004-6",
+    "file": "tests/acceptance/ac-004-6.test.mjs",
+    "name": "AC-004-6 [chrome] at 360 px, the reader edits a book's details, restores the file's values, sets Finished and a favourite, and organises it into two collections, one renamed and one deleted, with every dialog trapping focus and returning it, by pointer"
+  },
+  {
+    "acceptance": "AC-004-6",
+    "file": "tests/acceptance/ac-004-6.test.mjs",
+    "name": "AC-004-6 [msedge] at 1280 px, the reader edits a book's details, restores the file's values, sets Finished and a favourite, and organises it into two collections, one renamed and one deleted, with every dialog trapping focus and returning it, by keyboard"
+  },
+  {
+    "acceptance": "AC-004-6",
+    "file": "tests/acceptance/ac-004-6.test.mjs",
+    "name": "AC-004-6 [msedge] at 360 px, the reader edits a book's details, restores the file's values, sets Finished and a favourite, and organises it into two collections, one renamed and one deleted, with every dialog trapping focus and returning it, by pointer"
+  },
+  {
+    "acceptance": "AC-004-7",
+    "file": "tests/acceptance/ac-004-7.test.mjs",
+    "name": "AC-004-7 [chrome] at 1280 px, the reader deletes an EPUB and a TXT book after a confirmation that can be cancelled, the open reader tabs stop at once, and the books stay gone after a restart, by keyboard"
+  },
+  {
+    "acceptance": "AC-004-7",
+    "file": "tests/acceptance/ac-004-7.test.mjs",
+    "name": "AC-004-7 [chrome] at 360 px, the reader deletes an EPUB and a TXT book after a confirmation that can be cancelled, the open reader tabs stop at once, and the books stay gone after a restart, by pointer"
+  },
+  {
+    "acceptance": "AC-004-7",
+    "file": "tests/acceptance/ac-004-7.test.mjs",
+    "name": "AC-004-7 [msedge] at 1280 px, the reader deletes an EPUB and a TXT book after a confirmation that can be cancelled, the open reader tabs stop at once, and the books stay gone after a restart, by keyboard"
+  },
+  {
+    "acceptance": "AC-004-7",
+    "file": "tests/acceptance/ac-004-7.test.mjs",
+    "name": "AC-004-7 [msedge] at 360 px, the reader deletes an EPUB and a TXT book after a confirmation that can be cancelled, the open reader tabs stop at once, and the books stay gone after a restart, by pointer"
+  }
+]

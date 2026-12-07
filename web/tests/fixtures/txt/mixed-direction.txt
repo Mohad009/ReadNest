@@ -1,0 +1,7 @@
+Two languages, one page
+
+The harbour sign reads «مرحبا بكم في الميناء» above the English word Welcome.
+
+مرحبا، this paragraph begins in Arabic and then continues with English words, numbers like 2026, and a final الكلمة.
+
+An English paragraph again, so that the direction of each paragraph is decided on its own.

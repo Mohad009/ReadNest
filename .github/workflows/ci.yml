@@ -1,0 +1,296 @@
+# The project's own CI, from the workflow's templates/github/project-ci.yml (v2.19.0). `scope` and `result` keep the template's
+# shape and run on ubuntu-latest; the product jobs run on windows-latest with Node 24 (Windows 10 is the supported target, D-024).
+# `result` is the one required check. There is no database job and no deploy job: the product is a local Windows app with no hosted
+# service. `acceptance` is the slow job (full lane only): it builds, runs tests/acceptance/, and fails on any failing test that
+# `wf pending` does not list as allowed to fail (the scenarios whose tasks have not landed yet).
+#
+# On-demand Windows acceptance run (owner's "Yes", 3 December 2026). Some acceptance tests can only pass on Windows (for example
+# AC-001-2's data-folder case), so a task's pull request needs a Windows run of them, and the owner is never asked to run tests on
+# their own laptop. The agent starts it on the task's branch, never on a schedule:
+#   gh workflow run ci.yml --ref <branch> [-f tests=<regex>]
+# `tests` is a --test-name-pattern regex; empty runs the whole tests/acceptance/ suite. A dispatch runs only `acceptance` (lint and
+# unit are skipped) in the full lane, on the dispatched commit, and its failures are judged against `wf pending` as the merge base
+# of the default branch and that commit would give them. The run's https link (gh run list --workflow ci.yml --branch <branch>)
+# is the `execution.run` evidence; its summary page lists the commit, the filter, the counts and the failed names. GitHub accepts
+# a dispatch only once this trigger is on the default branch, so the first run is possible after the change that adds it merges.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: 'Run only the acceptance tests whose name matches this --test-name-pattern regex (empty: the whole suite)'
+        required: false
+        default: ''
+        type: string
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: read
+concurrency:
+  # A dispatch has a group of its own: it never cancels, and is never cancelled by, a pull request or a push run.
+  group: ${{ github.event_name == 'workflow_dispatch' && format('ci-dispatch-{0}', github.run_id) || format('ci-{0}', github.event.pull_request.number || github.sha) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  scope:
+    name: scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      product: ${{ steps.decide.outputs.product }}
+      lane: ${{ steps.decide.outputs.lane }}
+      pending: ${{ steps.decide.outputs.pending }}
+    steps:
+      # The trusted side: a pull request is judged by the base branch's pin (scripts/wf there), a push by the pushed commit's, and an
+      # on-demand run by the default branch's, so that a dispatched branch's own scripts/wf never judges itself.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && (github.event.repository.default_branch || 'main') || github.event.pull_request.base.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Decide whether the product jobs run
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }} # empty on a dispatch: computed below
+          CANDIDATE: ${{ github.event.pull_request.head.sha || github.sha }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          set -euo pipefail
+          product=true
+          pending='[]' # the acceptance tests that may fail: none unless `wf pending` says so
+          lane=full # no baseline (a new branch), or a pin from before v2.16.0 with no `lane`: the slowest lane
+          # The checkout keeps no credentials, so a private repository needs the token here to fetch the head commit.
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" fetch -q origin "$CANDIDATE" || true
+          # A dispatch has no base: it is the merge base of the default branch (the checkout) and the dispatched commit. If that cannot be
+          # found, BASE stays empty, `pending` stays empty, and every mapped test is required (fail closed).
+          if [ "$EVENT" = workflow_dispatch ]; then
+            BASE=$(git merge-base HEAD "$CANDIDATE") || BASE=
+          fi
+          zero=0000000000000000000000000000000000000000
+          if [ -n "$BASE" ] && [ "$BASE" != "$zero" ]; then
+            # One call, kept whole: wf paths exits 1 for an unclassified path and still prints its JSON. Each word below is read from that
+            # text with a fallback (everything runs, in the slowest lane), so a failed or garbled call never writes a second line.
+            json=$(bash scripts/wf paths --baseline "$BASE" --candidate "$CANDIDATE" --json) || true
+            records=$(printf %s "$json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).records_only===true?"true":"false")}catch{console.log("false")}})') || records=false
+            [ "$records" = true ] && { echo "records only: the product jobs are skipped"; product=false; }
+            lane=$(printf %s "$json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const l=JSON.parse(s).lane;console.log(["records","fast","full"].includes(l)?l:"full")}catch{console.log("full")}})') || lane=full
+            case "$lane" in records|fast|full) ;; *) lane=full;; esac
+            # A project can also run the slow job when a path the suite maps to it changed, whatever the lane. For example:
+            #   changed=$(git diff --name-only "$BASE" "$CANDIDATE")
+            #   echo "$changed" | grep -qE '^(e2e/|src/checkout/)' && lane=full
+            echo "lane: $lane"
+            # The mapped tests whose scenarios wait for a task that has not landed: the acceptance job lets exactly these fail.
+            # Any error here leaves the list empty, so every mapped test is required (fail closed).
+            pending=$(bash scripts/wf pending --baseline "$BASE" --candidate "$CANDIDATE" --branch "$BRANCH" --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.stringify(JSON.parse(s).pending.map(p=>({file:p.file,name:p.name}))))}catch{console.log("[]")}})') || pending='[]'
+            echo "pending: $pending"
+          fi
+          if [ "$EVENT" = workflow_dispatch ]; then
+            # On demand, only `acceptance` runs, in the full lane, whatever the paths say.
+            product=false
+            lane=full
+            echo "on-demand run: only the acceptance job, in the full lane"
+          fi
+          # The marker and the reuse of a pull request's tested tree belong to a push alone, never to a dispatch.
+          if [ "$EVENT" = push ] && [ "$product" = true ]; then
+            marker=none
+            pr_head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0].head.sha // empty' || true)
+            if [ -n "$pr_head" ]; then
+              # Only this workflow's own token writes the marker: its creator is github-actions[bot] and it links a run of this repository.
+              runs="${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY/actions/runs/"
+              marker=$(gh api "repos/$GITHUB_REPOSITORY/commits/$pr_head/statuses?per_page=100" --jq "[.[] | select(.context == \"wf-tested-tree\" and .creator.login == \"github-actions[bot]\" and ((.target_url // \"\") | startswith(\"$runs\")))][0] | select(.state == \"success\") | .description // empty" || true)
+            fi
+            # Any error from wf reuse (an older pin, an unreadable marker) means a full run, never a failed one.
+            decision=$(bash scripts/wf reuse --candidate "$GITHUB_SHA" --marker "${marker:-none}") || decision=reuse=false
+            echo "$decision"
+            # The pull request ran this very tree in its own lane, the slow job included when that was full: nothing runs again.
+            [ "$decision" = reuse=true ] && { product=false; lane=fast; }
+          fi
+          echo "product=$product" >> "$GITHUB_OUTPUT"
+          echo "lane=$lane" >> "$GITHUB_OUTPUT"
+          echo "pending=$pending" >> "$GITHUB_OUTPUT"
+  lint:
+    needs: scope
+    if: needs.scope.outputs.product == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm --prefix web ci
+      - run: npm --prefix web run lint
+      - run: npm --prefix web run typecheck
+  unit:
+    needs: scope
+    if: needs.scope.outputs.product == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm --prefix web ci
+      - run: npm --prefix web test
+  acceptance:
+    # The slow job, on the full lane only (MAINT-0027): once when a milestone is ready, never per task, never on a schedule.
+    needs: scope
+    # Whatever `product` says: a change that closes a milestone is usually records only, and it is the one that must run this job.
+    if: needs.scope.outputs.lane == 'full'
+    runs-on: windows-latest
+    # The suite runs its tests one after another. M-0003's 60 browser journeys wait out READ-10's save interval (7 s at a
+    # time) and check save, reload and two-tab outcomes: failing at their first missing piece, the 161 tests already take
+    # 21 min on a desktop PC (6 min of it M-0001/M-0002); passing, an estimated 75-80 min there, and more on a runner.
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm --prefix web ci
+      - run: npm --prefix web run build
+      - name: Run the acceptance tests
+        shell: bash
+        env:
+          # An on-demand run's filter. It reaches the script only through the environment, never spliced into the script's text.
+          TESTS: ${{ inputs.tests }}
+        # The exit code is judged in the next step: a test whose scenario still waits for its task may fail.
+        run: |
+          set -euo pipefail
+          args=()
+          if [ -n "$TESTS" ]; then args+=("--test-name-pattern=$TESTS"); fi
+          node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=acceptance-junit.xml ${args[@]+"${args[@]}"} tests/acceptance/ || true
+      - name: Fail on any failing test that wf pending lists as required
+        shell: bash
+        env:
+          PENDING: ${{ needs.scope.outputs.pending }}
+        run: |
+          node - <<'JS'
+          const fs = require('node:fs');
+          if (!fs.existsSync('acceptance-junit.xml')) { console.error('no JUnit report: the acceptance run did not finish'); process.exit(1); }
+          const decode = (t) => t.replace(/&#10;/g, '\n').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+          const pending = new Set(JSON.parse(process.env.PENDING || '[]').map((p) => p.name));
+          const chunks = fs.readFileSync('acceptance-junit.xml', 'utf8').split('<testcase ').slice(1);
+          // A test the filter left out is not in the report at all. A test file in which the filter left out every test (here the folder
+          // tests/acceptance, which index.js loads as one file) is reported once, as a passing test named after that file's path: it is
+          // not a test that ran. A file that failed to load is that same entry, failing.
+          let ran = 0;
+          const required = [];
+          for (const chunk of chunks) {
+            const tag = /^(?:[^>"]|"[^"]*")*/.exec(chunk)[0];
+            const name = decode(/(?:^|\s)name="([^"]*)"/.exec(tag)?.[1] ?? '');
+            const file = decode(/\sfile="([^"]*)"/.exec(tag)?.[1] ?? '');
+            const failed = chunk.includes('<failure') || /\sfailure="/.test(tag);
+            const skipped = !failed && chunk.includes('<skipped');
+            const wrapper = name !== '' && file.replace(/\\/g, '/').endsWith(name.replace(/\\/g, '/'));
+            if (failed && pending.has(name)) { ran++; console.log('pending, allowed to fail: ' + name); }
+            else if (failed) { ran++; required.push(name); }
+            else if (!skipped && !wrapper) ran++;
+          }
+          if (required.length) { console.error('required acceptance tests failed:\n' + required.join('\n')); process.exit(1); }
+          if (ran === 0) { console.error('the acceptance run reported no tests that ran (a filter that matches nothing, or every test skipped)'); process.exit(1); }
+          console.log(ran + ' acceptance tests ran; none that is required failed');
+          JS
+      - name: Write the run's summary
+        # The evidence page of an on-demand run: always written, for a run that failed or never finished too.
+        if: always()
+        shell: bash
+        env:
+          PENDING: ${{ needs.scope.outputs.pending }}
+          TESTS: ${{ inputs.tests }}
+          TESTED_SHA: ${{ github.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          node - <<'JS'
+          const fs = require('node:fs');
+          const decode = (t) => t.replace(/&#10;/g, '\n').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+          const code = (t) => '`' + String(t).replace(/`/g, "'").replace(/\s+/g, ' ') + '`';
+          let pending = new Set();
+          try { pending = new Set(JSON.parse(process.env.PENDING || '[]').map((p) => p.name)); } catch { /* an unreadable list allows nothing */ }
+          const out = ['## Windows acceptance run', ''];
+          out.push('- Commit: ' + code(process.env.TESTED_SHA || 'unknown') + (process.env.HEAD_SHA ? ' (the merge of pull request head ' + code(process.env.HEAD_SHA) + ')' : ''));
+          out.push('- Event: ' + code(process.env.EVENT || 'unknown'));
+          out.push('- Filter: ' + (process.env.TESTS ? code(process.env.TESTS) : 'none (the whole `tests/acceptance/` suite)'));
+          if (!fs.existsSync('acceptance-junit.xml')) {
+            out.push('- Result: no JUnit report, the acceptance run did not finish');
+          } else {
+            const chunks = fs.readFileSync('acceptance-junit.xml', 'utf8').split('<testcase ').slice(1);
+            let passed = 0, skipped = 0;
+            const failedRequired = [], failedPending = [];
+            for (const chunk of chunks) {
+              const tag = /^(?:[^>"]|"[^"]*")*/.exec(chunk)[0];
+              const name = decode(/(?:^|\s)name="([^"]*)"/.exec(tag)?.[1] ?? '');
+              const file = decode(/\sfile="([^"]*)"/.exec(tag)?.[1] ?? '');
+              const failed = chunk.includes('<failure') || /\sfailure="/.test(tag);
+              const skip = !failed && chunk.includes('<skipped');
+              const wrapper = name !== '' && file.replace(/\\/g, '/').endsWith(name.replace(/\\/g, '/'));
+              if (failed) (pending.has(name) ? failedPending : failedRequired).push(name);
+              else if (skip) skipped++;
+              else if (!wrapper) passed++;
+            }
+            const failed = failedRequired.length + failedPending.length;
+            out.push('- Ran: ' + (passed + failed) + ' (passed ' + passed + ', failed ' + failed + '), skipped ' + skipped);
+            if (passed + failed === 0) out.push('- **No test ran**: the filter matched nothing, or every test was skipped. This run fails.');
+            out.push('', '### Failed, and required to pass (' + failedRequired.length + ')');
+            out.push(...(failedRequired.length ? failedRequired.map((n) => '- ' + code(n)) : ['none']));
+            out.push('', '### Failed, but pending and allowed to fail (' + failedPending.length + ')');
+            out.push(...(failedPending.length ? failedPending.map((n) => '- ' + code(n)) : ['none']));
+          }
+          const text = out.join('\n') + '\n';
+          if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, text); else process.stdout.write(text);
+          JS
+      - name: Keep the JUnit report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: acceptance-junit
+          path: acceptance-junit.xml
+          if-no-files-found: warn
+          retention-days: 30
+  result:
+    name: result
+    needs: [scope, lint, unit, acceptance]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - name: Judge the jobs, and leave the tested tree on a pull request that passed in full
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+          PRODUCT: ${{ needs.scope.outputs.product }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          case " $RESULTS " in *" failure "*|*" cancelled "*) echo "a job did not pass: $RESULTS"; exit 1;; esac
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$PRODUCT" = true ]; then
+            # GITHUB_SHA is GitHub's test merge commit of the head into the base: the commit the jobs above ran on.
+            # The marker is an optimisation: no failed call below may fail the required check. It links this run, which the push checks.
+            tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha) || tree=
+            [ -n "$tree" ] && gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state=success -f context=wf-tested-tree -f description="tree=$tree merge=$GITHUB_SHA" -f target_url="${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > /dev/null \
+              || echo "no marker left (a fork's token cannot write statuses, or the API failed): the push to the trusted branch will run in full"
+          fi
