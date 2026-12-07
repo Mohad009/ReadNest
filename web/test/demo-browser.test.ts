@@ -102,6 +102,8 @@ test('T-0067: the demo opens a book, hides every write control, and refuses a fo
     seen['details: Delete this book'] = await headingShown(page, 'Delete this book');
     await page.goto(`${origin}/backup`);
     await page.getByRole('heading', { name: 'Backup and restore' }).first().waitFor({ state: 'visible', timeout: 20_000 });
+    // The downloaded app reads its backups before it shows Make a backup; the demo never shows that line (full check at 62a8704).
+    await page.getByText('Reading your backups…').first().waitFor({ state: 'hidden', timeout: 20_000 });
     seen['backup: Make a backup'] = await isShown(page, 'Make a backup');
     await page.goto(`${origin}/?view=collection&id=${ids.collection}`);
     await page.getByRole('list', { name: 'Books' }).waitFor({ state: 'visible', timeout: 20_000 });
