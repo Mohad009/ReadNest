@@ -97,16 +97,19 @@ the whole header with the secret, so a doubled header is refused, not accepted.
 
 ## 7. Keep bots out
 
-1. **Security** → **WAF** → **Custom rules** → **Create rule**:
+1. **Security** → **Security rules** → **Custom rules** → **Create rule** (older dashboards: **Security** → **WAF** →
+   **Custom rules**):
    - Name: `Readnest demo challenge`
    - Expression: `(http.host eq "demo.example.com")`
    - Action: **Managed Challenge** → **Deploy**.
 
    Only the app host. The content host serves book files inside the reader's frame, where a challenge could not be answered;
    it sets no cookie and serves a book only under a read grant that a challenged visitor made.
-2. **Security** → **Bots**: turn on **Bot Fight Mode**. It covers the whole domain; if books stop loading in the reader,
-   turn it off again and rely on the challenge and the rate limit.
-3. **Security** → **WAF** → **Rate limiting rules** → **Create rule**:
+2. Optional: **Security** → **Settings** → **Bot Fight Mode** → on (older dashboards: **Security** → **Bots**). It covers
+   the whole domain; if books stop loading in the reader, turn it off again and rely on the challenge and the rate limit.
+   The demo is protected without it.
+3. **Security** → **Security rules** → **Rate limiting rules** → **Create rule** (older dashboards: **Security** →
+   **WAF** → **Rate limiting rules**):
    - Name: `Readnest demo opens`
    - Expression: **Edit expression**,
      `(http.request.uri.path contains "/api/books/" and http.request.uri.path contains "/open")`
@@ -120,7 +123,8 @@ the whole header with the secret, so a doubled header is refused, not accepted.
    requests without the cookie. So Readnest itself lets one address open at most 20 new sessions a minute (the address is the
    `cf-connecting-ip` header Cloudflare sets, and an IPv6 address counts by its /64 network; requests without it share one
    count), and keeps at most 2000 sessions, dropping
-   the least recently used. On a paid plan you can add a second **rate-limiting** rule, with the same characteristics and action as
+   the least recently used. On Enterprise with Advanced Rate Limiting (the only plan whose rate-limiting rules can match on cookies) you can add a
+   second **rate-limiting** rule, with the same characteristics and action as
    this one (never a custom rule that blocks them: every first visit has no cookie yet), for requests without the
    demo's cookie:
    `(http.host eq "demo.example.com" and not http.cookie contains "__Host-readnest_session=")`. It only slows clients that
