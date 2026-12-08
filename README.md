@@ -2,6 +2,8 @@
 
 Readnest is a private ebook reader for your own PC. It keeps your EPUB, PDF and text books, your reading positions, bookmarks, highlights, notes and collections in a folder on your computer, and you read them in Chrome or Edge. There is no account, no cloud and no telemetry: after installation it needs no internet connection.
 
+**[Try the demo](https://app.readnestdemo.dev)**: a read-only copy of Readnest with three sample books. You can open and read them, search and change reading themes; importing, editing, highlights, notes and bookmarks are turned off. The first visit can take up to a minute while the demo server wakes up.
+
 ![The Readnest library in a desktop browser: a sidebar with shelves and a collection, a Continue Reading row, and a grid of five books](docs/screenshots/library-desktop.png)
 
 ## What you can do
