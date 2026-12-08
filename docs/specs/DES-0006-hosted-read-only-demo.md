@@ -98,7 +98,7 @@ same in terms of what it opens and refuses; `deploy/demo/README.md` gives the de
 ## Risks, delegated assumptions and unresolved decisions
 
 - The project's own checks cannot build the image (no Docker on the build machine); the CI `demo-image` job builds and checks
-  it on demand (passed on 7 December 2026, run 47917003824 at 7853586). Run it again after changing the image or the demo code,
+  it on demand (passed on 8 December 2026, run 47997073951 at 94aa5ef). Run it again after changing the image or the demo code,
   before a deploy (AC-007-6).
 - Bot Fight Mode covers the whole domain and might challenge the content host's requests inside the reader frame; the README
   says to turn it off if books stop loading. Required before: accept (AC-007-6).
