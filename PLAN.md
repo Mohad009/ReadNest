@@ -6,26 +6,6 @@ Switched from agent-workflow v2.19.11 to wf-lite on 4 December 2026, part-way th
 
 ## Active Milestone
 
-### M-0008 — Correct the demo's deploy notes
-Status: from the owner's follow-ups to M-0007, 8 December 2026 ("Fix a and b", relayed by HQ). Branch m-0007-demo; the PR into main is opened by HQ after this.
-Outcome: The deploy README cites the image build that checked the final demo code, and its optional paid-plan Cloudflare rule says what it does and does not stop.
-Measure: The README names CI run 47997073951 at 94aa5ef; the optional rule matches `__Host-readnest_session=` and says the real control is Readnest's per-address limit.
-
-Acceptance:
-- AC-008-1 (inspection): `deploy/demo/README.md` cites run 47997073951 at 94aa5ef (not the older run), and the optional paid-plan rule is `(http.host eq "demo.example.com" and not http.cookie contains "__Host-readnest_session=")`, with a sentence that it only slows clients that drop the cookie, the real control being the per-address new-session limit. No code, Dockerfile or seed change, so no CI dispatch.
-
-Tasks:
-- [x] T-0102 — The deploy README cites run 47997073951 and the paid-plan rule matches the `__Host-` cookie (owner, 8 December 2026: "Fix a and b")
-  The note cites run 47997073951 at 94aa5ef (the older run is gone); the optional paid-plan rule matches `__Host-readnest_session=` and says it only slows clients that drop the cookie, the per-address limit of 20 new sessions a minute being the real control. README only: no CI dispatch.
-- [x] T-0103 — Milestone review nits for T-0102 (review pass at 073d87f)
-  The paid-plan rule is a second rate-limiting rule with the same characteristics and action, never a custom block or challenge rule (every first visit has no cookie); DES-0006 cites run 47997073951 at 94aa5ef.
-- [x] T-0104 — "never a custom rule that blocks them" (owner, 8 December 2026: "2 (fix the one word)")
-  The README no longer says "blocks or challenges", which read as if step 7.1's Managed Challenge rule were wrong (second milestone review at 97c5a82).
-
-Notes:
-- Gotchas: Chrome in the browser test needs `--unsafely-treat-insecure-origin-as-secure` for the fake http hosts (`crypto.randomUUID`), and `READNEST_DEMO_SCHEME=http` (test only; `https` otherwise, which also makes the cookie `Secure`). The demo cookie is `SameSite=Lax` on purpose (arrival from the README link). Cookie-less floods are slowed by the Managed Challenge and limited by the runtime: 20 new sessions a minute per address, an IPv6 address by its /64 (T-0089, T-0091), with the 2000-session cap; Cloudflare's Free-plan rate limit covers opens only (T-0068 README). Render's health check sends no edge header and gets 403, so the service has no health-check path. "Download original" stays visible in the demo (owner has not said otherwise).
-- Tooling: run `check` detached with output in a file (the fast check takes about 2 minutes); the browser tests need `npm --prefix web run build` first.
-
 ## Upcoming Milestones
 
 ## Completed Milestones
@@ -66,6 +46,12 @@ Archived: docs/history/M-0006.md (20 of 20 tasks)
 Completed: 2026-12-08 at 26bd49463232
 Outcome: A visitor clicks "Try the demo" on GitHub, passes Cloudflare's human check, and reads the owner's sample books in the real Readnest, without being able to change anything; the downloaded app behaves exactly as before.
 Archived: docs/history/M-0007.md (37 of 37 tasks)
+
+### M-0008 — Correct the demo's deploy notes
+Completed: 2026-12-08 at 7bb71d5429b5
+Forced: Owner, 8 December 2026, relayed by HQ: "accept M-0008 and skip the walk". Docs-only change to deploy/README and DES-0006; nothing visible in the app, so no walk.
+Outcome: The deploy README cites the image build that checked the final demo code, and its optional paid-plan Cloudflare rule says what it does and does not stop.
+Archived: docs/history/M-0008.md (3 of 3 tasks)
 
 ## Decisions
 

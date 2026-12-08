@@ -19,7 +19,7 @@
     "start": "npm --prefix web run build && READNEST_DATA_DIR=$PWD/.wf-lite/walk/data READNEST_PORT=47199 npm --prefix web start -- --no-open  # then open the one-use launch link the server prints in its log: it is the only way to sign in",
     "url": "http://127.0.0.1:47199"
   },
-  "milestone_base_sha": "26bd4946323291ec2e881fa7abd48f7760d7efc8",
+  "milestone_base_sha": "7bb71d5429b55d274460ea0924955e9791dfc646",
   "imported_from": "docs/workflow",
   "notes": [
     "checks run on the Linux session machine; the Windows acceptance run (AC-004-9, Edge) is CI windows-latest via `gh workflow run ci.yml`, plus the owner's own trial walk."
