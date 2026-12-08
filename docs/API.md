@@ -19,7 +19,7 @@ Requirements: schema validation, bounded pagination, stable machine-readable err
 
 ## Route and payload conventions
 
-Implement API paths under `/api` in Next.js; the table above omits that prefix. Every request passes the `server.ts` gate: exact Host, a valid session cookie, and exact Origin for state-changing requests (D-025). Never put book text, filenames, or tokens in diagnostic URLs. Book/resource IDs are internal identifiers, not raw storage paths.
+Implement API paths under `/api` in Next.js; the table above omits that prefix. Every request passes the `server.ts` gate: exact Host, a valid session cookie, and exact Origin for state-changing requests (D-025). Never put book text, filenames, or tokens in diagnostic URLs. Book/resource IDs are internal identifiers, not raw storage paths. In the hosted demo (DES-0006) every change but `POST /books/:id/open` is refused with HTTP 403 `demo_read_only`, and there is no `/launch/` or `/__control/`.
 
 Proposed conventions to finalize in an OpenAPI schema during implementation:
 

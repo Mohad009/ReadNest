@@ -11,7 +11,8 @@ import { after, test } from 'node:test';
 import type { ApiError, ApiSuccess, EpubManifestV1, OpenedBook, PdfManifestV1 } from '../src/lib/contracts.ts';
 import { GRANT_IDLE_MS, GRANT_MAX_LIVE } from '../src/lib/contracts.ts';
 import { contentHeaders, resourceKey, splitGrantPath } from '../src/lib/local/content.ts';
-import { startRuntime, type App, type Runtime } from '../src/lib/local/runtime.ts';
+import { DEMO_GRANT_MAX_PER_SESSION, DEMO_SESSION_TTL_SECONDS, startRuntime, type App, type Runtime } from '../src/lib/local/runtime.ts';
+import { DEMO_EDGE_HEADER, type DemoSettings } from '../src/lib/local/demo.ts';
 import * as grantRoute from '../app/api/grants/[grant]/route.ts';
 import * as openRoute from '../app/api/books/[id]/open/route.ts';
 import { send, sessionPair, type Reply } from './helpers/http.ts';
@@ -38,17 +39,22 @@ function fakeNext(calls: Call[]): () => Promise<App> {
 
 type Fixture = { runtime: Runtime; calls: Call[]; clock: { now: number }; cookie: string; profile: string };
 
-async function withContentRuntime(body: (f: Fixture) => Promise<void>): Promise<void> {
+const DEMO: DemoSettings = { appHost: 'demo.example.test', contentHost: 'books.example.test', edgeSecret: 'e'.repeat(40), scheme: 'https' };
+const EDGE = { [DEMO_EDGE_HEADER]: DEMO.edgeSecret };
+
+async function withContentRuntime(body: (f: Fixture) => Promise<void>, demo: DemoSettings | null = null): Promise<void> {
   const dir = mkdtempSync(path.join(scratch, 'data-'));
   const calls: Call[] = [];
   const clock = { now: Date.now() };
   const staticDir = path.join(dir, '..', path.basename(dir) + '-static');
   mkdirSync(path.join(staticDir, 'chunks'), { recursive: true });
   writeFileSync(path.join(staticDir, 'chunks', 'app.js'), 'console.log(1)');
-  const runtime = await startRuntime({ env: { READNEST_PORT: '0', READNEST_DATA_DIR: dir }, createApp: fakeNext(calls), now: () => clock.now, staticDir });
+  const runtime = await startRuntime({ env: { READNEST_PORT: '0', READNEST_DATA_DIR: dir }, createApp: fakeNext(calls), now: () => clock.now, staticDir, demo });
   try {
     const token = runtime.launchLink.slice(runtime.launchLink.lastIndexOf('/') + 1);
-    const cookie = sessionPair(await send({ port: runtime.port, path: `/launch/${token}` }));
+    const cookie = demo
+      ? sessionPair(await send({ port: runtime.port, host: demo.appHost, path: '/', headers: EDGE }))
+      : sessionPair(await send({ port: runtime.port, path: `/launch/${token}` }));
     assert.ok(cookie, 'a session');
     const profile = (runtime.db.prepare('SELECT id FROM profiles').get() as { id: string }).id;
     await body({ runtime, calls, clock, cookie, profile });
@@ -535,5 +541,95 @@ test('deleting a book drops its grants from memory at once, and a grant of anoth
     assert.equal(await probe(other.grant), 200, 'the grant of the other book still serves');
     assert.equal((await open(f, doomed)).status, 404, 'a new open of the deleted book is refused');
     await f.runtime.services.deletions.idle();
+  });
+});
+
+// T-0076: the hosted demo opens EPUB and PDF books. No grant is ever closed there, so they are capped per session, and a grant
+// keeps its session alive while it is used, so a visitor is not cut off mid-book; an unused one ends with its session.
+const onDemoContent = (f: Fixture, urlPath: string): Promise<Reply> => send({ port: f.runtime.port, host: DEMO.contentHost, path: urlPath, headers: EDGE });
+
+test('demo: the gate lets the open route through with the app Origin only, and grants are capped per session', async () => {
+  await withContentRuntime(async (f) => {
+    const id = seedEpub(f, LANTERN);
+    const pdf = seedPdf(f);
+    const viaGate = (origin?: string) => send({ port: f.runtime.port, host: DEMO.appHost, method: 'POST', path: `/api/books/${id}/open`, cookie: f.cookie, origin, headers: EDGE });
+    assert.equal((await viaGate('https://demo.example.test')).status, 200, 'handed to the app');
+    assert.equal(f.calls.at(-1)?.url, `/api/books/${id}/open`);
+    for (const origin of [undefined, 'http://demo.example.test', 'https://books.example.test']) {
+      const refused = await viaGate(origin);
+      assert.equal(refused.status, 403, String(origin));
+      assert.equal(refused.json<ApiError>().error.code, 'origin_refused');
+    }
+
+    const first = await opened(f, pdf);
+    assert.match(first.frame_url, /^https:\/\/books\.example\.test\/r\//);
+    const probe = async (grant: string): Promise<number> => (await onDemoContent(f, `/r/${grant}/publication.json`)).status;
+    const mine: string[] = [];
+    for (let i = 0; i < DEMO_GRANT_MAX_PER_SESSION; i += 1) mine.push((await opened(f, id)).grant);
+    assert.equal(f.runtime.services.grants.size(), DEMO_GRANT_MAX_PER_SESSION, "the session's oldest grant (the PDF's) was dropped");
+    const other = sessionPair(await send({ port: f.runtime.port, host: DEMO.appHost, path: '/', headers: EDGE }))!;
+    const theirs = await open(f, id, other);
+    assert.equal(theirs.status, 200);
+    const theirGrant = ((await theirs.json()) as ApiSuccess<OpenedBook>).data.grant;
+    mine.push((await opened(f, id)).grant);
+    assert.equal(await probe(mine[0] as string), 404, 'the oldest of this session went');
+    for (const grant of mine.slice(1)) assert.equal(await probe(grant), 200);
+    assert.equal(await probe(theirGrant), 200, "another session's grant is untouched");
+  }, DEMO);
+});
+
+test('demo: a grant in use keeps its session alive; an unused one ends with the session', async () => {
+  await withContentRuntime(async (f) => {
+    const id = seedEpub(f, LANTERN);
+    const reading = (await opened(f, id)).grant;
+    const idle = sessionPair(await send({ port: f.runtime.port, host: DEMO.appHost, path: '/', headers: EDGE }))!;
+    const idleGrant = ((await (await open(f, id, idle)).json()) as ApiSuccess<OpenedBook>).data.grant;
+    const step = (DEMO_SESSION_TTL_SECONDS - 5 * 60) * 1000;
+    for (let i = 0; i < 3; i += 1) {
+      f.clock.now += step;
+      assert.equal((await onDemoContent(f, `/r/${reading}/publication.json`)).status, 200, `still reading after ${i + 1} steps`);
+    }
+    assert.equal((await onDemoContent(f, `/r/${idleGrant}/publication.json`)).status, 404, 'the idle session expired, and its grant with it');
+    const page = await send({ port: f.runtime.port, host: DEMO.appHost, path: '/api/books', cookie: f.cookie, headers: EDGE });
+    assert.equal(page.status, 200, "the reader's session is still valid on the app host");
+    f.clock.now += DEMO_SESSION_TTL_SECONDS * 1000 + 1;
+    assert.equal((await onDemoContent(f, `/r/${reading}/publication.json`)).status, 404, 'unused for half an hour, it ends');
+  }, DEMO);
+});
+
+// T-0077: the hosted demo is read-only, so reading changes nothing in the shared library; outside the demo, opening marks the book.
+function seedTxt(f: Fixture, text: string): string {
+  const id = insertBook(f, 'txt', sha(text));
+  f.runtime.db.prepare('UPDATE books SET text_length = ? WHERE id = ?').run(text.length, id);
+  writeFileSync(path.join(f.runtime.dataRoot, 'books', id, 'original'), text);
+  writeFileSync(path.join(f.runtime.dataRoot, 'books', id, 'prepared', 'text.txt'), text);
+  return id;
+}
+const bookRow = (f: Fixture, id: string): unknown => ({ ...(f.runtime.db.prepare('SELECT last_opened_at, reading_status, revision FROM books WHERE id = ?').get(id) as object) });
+
+test('demo: opening an EPUB or PDF and reading a TXT book leave the book rows unchanged', async () => {
+  await withContentRuntime(async (f) => {
+    const ids = [seedEpub(f, LANTERN), seedPdf(f)];
+    const txt = seedTxt(f, 'The tide came in quietly.');
+    const before = [...ids, txt].map((id) => bookRow(f, id));
+    for (const id of ids) await opened(f, id);
+    const read = await f.runtime.services.reader.openText(txt);
+    assert.equal(read.kind, 'text');
+    assert.deepEqual([...ids, txt].map((id) => bookRow(f, id)), before);
+    assert.deepEqual(before[0], { last_opened_at: null, reading_status: 'to_read', revision: (before[0] as { revision: number }).revision });
+  }, DEMO);
+});
+
+test('outside the demo, opening an EPUB and reading a TXT book still mark them opened and Reading', async () => {
+  await withContentRuntime(async (f) => {
+    const epub = seedEpub(f, LANTERN);
+    const txt = seedTxt(f, 'The tide came in quietly.');
+    await opened(f, epub);
+    assert.equal((await f.runtime.services.reader.openText(txt)).kind, 'text');
+    for (const id of [epub, txt]) {
+      const row = bookRow(f, id) as { last_opened_at: string | null; reading_status: string };
+      assert.ok(row.last_opened_at !== null, `${id} has a last-opened time`);
+      assert.equal(row.reading_status, 'reading');
+    }
   });
 });

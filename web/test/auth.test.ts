@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import {
+  DEMO_SESSION_MAX_AGE_MS,
+  DEMO_SLIDE_STEP_MS,
   LAUNCH_TOKEN_TTL_MS,
   SESSION_TTL_SECONDS,
   createAuthStore,
@@ -160,4 +162,64 @@ test('profile: one row, created at the first start and reused afterwards', () =>
   const again = createAuthStore(db, () => clock.now);
   assert.equal(again.profileId, auth.profileId);
   assert.equal(rows(db, 'profiles').length, 1);
+});
+
+test('demo sessions slide while used, at most one write a minute, and the cap drops the least recently used (T-0076)', () => {
+  const { db, auth, clock } = setup();
+  const ttl = 30 * 60 * 1000;
+  const expiry = (token: string): number => Date.parse((db.prepare('SELECT expires_at FROM sessions WHERE token_hash = ?').get(hashToken(token)) as { expires_at: string }).expires_at);
+  const start = clock.now;
+  const a = auth.issueDemoSession(ttl, 3);
+  const b = auth.issueDemoSession(ttl, 3);
+  assert.equal(expiry(a), start + ttl);
+
+  clock.now += DEMO_SLIDE_STEP_MS - 1;
+  assert.equal(auth.useDemoSession(a, ttl), true);
+  assert.equal(expiry(a), start + ttl, 'within a minute of the last move: no write');
+  clock.now += 1;
+  assert.equal(auth.useDemoSession(a, ttl), true);
+  assert.equal(expiry(a), clock.now + ttl, 'moved on');
+
+  clock.now = start + ttl - 1000;
+  assert.equal(auth.useDemoSession(a, ttl), true, 'a used session outlives the first half hour');
+  clock.now = start + ttl + 1000;
+  assert.equal(auth.useDemoSession(a, ttl), true);
+  assert.equal(auth.useDemoSession(b, ttl), false, 'an unused one expires');
+  assert.equal(auth.isSessionValid(b), false);
+  assert.equal(auth.useDemoSession('not a token', ttl), false);
+
+  // The cap: c and d are issued after a's last use, then a is used again; the next session drops c, the least recently used.
+  const c = auth.issueDemoSession(ttl, 3);
+  clock.now += DEMO_SLIDE_STEP_MS;
+  const d = auth.issueDemoSession(ttl, 3);
+  clock.now += DEMO_SLIDE_STEP_MS;
+  assert.equal(auth.useDemoSession(a, ttl), true);
+  auth.issueDemoSession(ttl, 3);
+  assert.equal(auth.isSessionValid(a), true, 'the session in use stays');
+  assert.equal(auth.isSessionValid(c), false, 'the least recently used went');
+  assert.equal(auth.isSessionValid(d), true);
+
+  // By ID, as a read grant's use does; a revoked or expired session is not brought back.
+  const before = expiry(d);
+  clock.now += DEMO_SLIDE_STEP_MS;
+  const dId = (db.prepare('SELECT id FROM sessions WHERE token_hash = ?').get(hashToken(d)) as { id: string }).id;
+  auth.slideDemoSession(dId, ttl);
+  assert.equal(expiry(d), clock.now + ttl);
+  assert.ok(expiry(d) > before);
+  clock.now += 2 * ttl;
+  auth.slideDemoSession(dId, ttl);
+  assert.equal(auth.isSessionValid(d), false, 'an expired session is not revived');
+});
+
+test('a demo session in constant use still ends DEMO_SESSION_MAX_AGE_MS after it was made (T-0076)', () => {
+  const { auth, clock } = setup();
+  const ttl = 30 * 60 * 1000;
+  const start = clock.now;
+  const token = auth.issueDemoSession(ttl, 10);
+  while (clock.now < start + DEMO_SESSION_MAX_AGE_MS - 1000) {
+    clock.now += 10 * 60 * 1000;
+    if (clock.now < start + DEMO_SESSION_MAX_AGE_MS) assert.equal(auth.useDemoSession(token, ttl), true, `used at ${clock.now - start}`);
+  }
+  clock.now = start + DEMO_SESSION_MAX_AGE_MS;
+  assert.equal(auth.useDemoSession(token, ttl), false, 'ended at the cap, not slid past it');
 });

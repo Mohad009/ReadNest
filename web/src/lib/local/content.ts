@@ -17,6 +17,12 @@ import type { ReadGrants } from './grants.ts';
 import { sendApiError } from './pages.ts';
 import { bookOriginal, preparedDir } from './storage.ts';
 
+/** Who may frame the content origin. Demo mode sets the app's public origin; the runtime puts it back when it stops. */
+let frameAncestor: string | null = null;
+export function setFrameAncestor(origin: string | null): void {
+  frameAncestor = origin;
+}
+
 /** The headers of every response from the content origin (DES-0002, rule 6). */
 export function contentHeaders(port: number): Record<string, string> {
   return {
@@ -32,7 +38,7 @@ export function contentHeaders(port: number): Record<string, string> {
       "worker-src 'self' blob:",
       "form-action 'none'",
       "base-uri 'none'",
-      `frame-ancestors http://127.0.0.1:${port}`,
+      `frame-ancestors ${frameAncestor ?? `http://127.0.0.1:${port}`}`,
     ].join('; '),
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',

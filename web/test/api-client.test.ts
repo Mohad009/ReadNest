@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ApiFailure, createApiClient } from '../src/features/api/client.ts';
-import { failureMessage, importFailureMessage, RUNTIME_STOPPED_MESSAGE, SESSION_EXPIRED_MESSAGE } from '../src/features/api/messages.ts';
+import { DEMO_SESSION_EXPIRED_MESSAGE, failureMessage, importFailureMessage, RUNTIME_STOPPED_MESSAGE, SESSION_EXPIRED_MESSAGE, sessionExpiredMessage } from '../src/features/api/messages.ts';
 
 const jsonResponse = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
 
@@ -197,4 +197,21 @@ test('the bookmark routes send JSON as the contracts say, and a stale or deleted
   assert.deepEqual(deleted.tombstone, { id: 'b1', revision: 3, deleted_at: 't' });
   assert.equal(seen[4].init?.method, 'DELETE');
   assert.deepEqual(JSON.parse(seen[4].init?.body as string), { operation_id: 'op-00000003', expected_revision: 1, tab_id: 'tab-aaaaaaaa' });
+});
+
+test('T-0078: the session-expired words of the hosted demo ask for a reload, not a launch link', () => {
+  const holder = globalThis as { document?: unknown };
+  const saved = holder.document;
+  try {
+    assert.equal(sessionExpiredMessage(), SESSION_EXPIRED_MESSAGE, 'outside a browser: the local words');
+    holder.document = { documentElement: { dataset: {} } };
+    assert.equal(sessionExpiredMessage(), SESSION_EXPIRED_MESSAGE, 'the local app');
+    holder.document = { documentElement: { dataset: { demo: '1' } } };
+    assert.equal(sessionExpiredMessage(), DEMO_SESSION_EXPIRED_MESSAGE);
+    assert.equal(failureMessage(new ApiFailure('session_expired', 401, null)), DEMO_SESSION_EXPIRED_MESSAGE);
+    assert.match(DEMO_SESSION_EXPIRED_MESSAGE, /Reload the page/);
+    assert.doesNotMatch(DEMO_SESSION_EXPIRED_MESSAGE, /npm|terminal|link/);
+  } finally {
+    holder.document = saved;
+  }
 });

@@ -8,6 +8,17 @@ export const RUNTIME_STOPPED_MESSAGE = "Readnest isn't running. Start it with np
 export const SESSION_EXPIRED_MESSAGE =
   'Your Readnest session has ended. Open a terminal in the web folder and run npm run open to get a new link; nothing you read is lost, and anything unsaved stays in this tab.';
 
+/** The hosted demo's words (T-0078): a demo visitor has no terminal and no launch link; reloading the page gives a new session. */
+export const DEMO_SESSION_EXPIRED_MESSAGE = 'Your demo session has ended. Reload the page to keep reading.';
+
+/**
+ * The session-expired words for this page: the demo's when the page is the hosted demo (`data-demo` on <html>, set by the
+ * root layout from the runtime, T-0079), the local app's otherwise, and always the local app's outside a browser.
+ */
+export function sessionExpiredMessage(): string {
+  return typeof document !== 'undefined' && document.documentElement.dataset.demo === '1' ? DEMO_SESSION_EXPIRED_MESSAGE : SESSION_EXPIRED_MESSAGE;
+}
+
 const IMPORT_MESSAGES: Record<string, string> = {
   file_too_large: 'This file is larger than Readnest imports: EPUB and PDF up to 100 MiB, text (.txt) up to 32 MiB.',
   unsupported_format: 'Readnest imports EPUB, PDF and text (.txt) files.',
@@ -39,7 +50,7 @@ export function failureMessage(failure: ApiFailure, forImport = false): string {
     case 'runtime_stopped':
       return RUNTIME_STOPPED_MESSAGE;
     case 'session_expired':
-      return SESSION_EXPIRED_MESSAGE;
+      return sessionExpiredMessage();
     default:
       if (forImport) return importFailureMessage(failure.code);
       if (failure.code === 'not_found') return 'This book is not in your library.';

@@ -21,7 +21,7 @@ import { useTxtHighlights } from './use-txt-highlights.ts';
 import { BookmarkDialogs, BookmarkNoticeBar, BookmarksPanelBody } from '../annotations/bookmarks-panel.tsx';
 import { useBookmarks } from '../annotations/use-bookmarks.ts';
 import { api, toFailure } from '../api/client.ts';
-import { failureMessage, RUNTIME_STOPPED_MESSAGE, SESSION_EXPIRED_MESSAGE } from '../api/messages.ts';
+import { failureMessage, RUNTIME_STOPPED_MESSAGE, sessionExpiredMessage } from '../api/messages.ts';
 import { ProgressBar } from '../library/book-card.tsx';
 import { READING_THEMES, frameAppearance, txtAppearanceStyle } from './appearance.ts';
 import { DeletedBook } from './deleted-book.tsx';
@@ -34,12 +34,13 @@ import { useShownTitle } from './use-shown-title.ts';
 import { measureReadingOffset, scrollToOffset } from './reader-dom.ts';
 import { ReaderText } from './reader-text.tsx';
 import { createSaveController, readPending, type SaveController } from './save-controller.ts';
-import { describeSave, initialState, type InitialSave, type SaveState } from './save-machine.ts';
+import { describeSave, initialState, readOnlyInitial, type InitialSave, type SaveState } from './save-machine.ts';
 import { usePreferences } from './use-preferences.ts';
 import { SearchPanelBody } from '../search/search-panel.tsx';
 import { createTxtSearch } from '../search/txt-search.ts';
 import { useSearch } from '../search/use-search.ts';
 import { txtRangeOver } from './txt-highlights.ts';
+import { useDemo } from '../demo/demo-mode.tsx';
 
 type Loaded = { book: BookDetail<BookProgress>; text: string; restoreOffset: number; initial: InitialSave };
 type FrameLoaded = { book: BookDetail<BookProgress>; opened: OpenedBook; progress: ProgressRecord<ReadingLocator> };
@@ -156,7 +157,8 @@ export function ReaderPage({ bookId }: { bookId: string }) {
 
 function ReaderView({ book, text, restoreOffset, initial }: Loaded) {
   const paragraphs = useMemo(() => splitParagraphs(text), [text]);
-  const [save, setSave] = useState<SaveState>(() => initialState(initial));
+  const demo = useDemo();
+  const [save, setSave] = useState<SaveState>(() => initialState(demo ? readOnlyInitial(initial) : initial));
   const [percent, setPercent] = useState(() => percentRead(restoreOffset, text.length));
   const articleRef = useRef<HTMLElement>(null);
   const headerRef = useRef<HTMLElement>(null);
@@ -317,6 +319,7 @@ function ReaderView({ book, text, restoreOffset, initial }: Loaded) {
         newOperationId: () => crypto.randomUUID(),
         put: (request, options) => api.putProgress(book.id, request, options),
         onChange: setSave,
+        readOnly: demo,
       },
       initial,
     );
@@ -376,9 +379,9 @@ function ReaderView({ book, text, restoreOffset, initial }: Loaded) {
       controller.dispose();
       controllerRef.current = null;
     };
-  }, [book.id, book.content_hash, initial, paragraphs, text, lineY]);
+  }, [book.id, book.content_hash, initial, paragraphs, text, lineY, demo]);
 
-  const view = describeSave(save, { runtimeStopped: RUNTIME_STOPPED_MESSAGE, sessionExpired: SESSION_EXPIRED_MESSAGE });
+  const view = describeSave(save, { runtimeStopped: RUNTIME_STOPPED_MESSAGE, sessionExpired: sessionExpiredMessage() });
   const failing = view.tone === 'danger';
 
   return (
@@ -396,7 +399,9 @@ function ReaderView({ book, text, restoreOffset, initial }: Loaded) {
               <ToolButton label="Search" icon={<SearchIcon />} pressed={panel === 'search'} onClick={() => (panel === 'search' ? closeSearch() : setPanel('search'))} />
             </div>
           ) : null}
-          <ToolButton label="Bookmark this place" icon={<BookmarkPlusIcon />} onClick={bookmarkHere} />
+          <span data-write className="contents">
+            <ToolButton label="Bookmark this place" icon={<BookmarkPlusIcon />} onClick={bookmarkHere} />
+          </span>
           <div ref={bookmarksButton} className="contents">
             <ToolButton label="Bookmarks" icon={<BookmarkIcon />} pressed={panel === 'bookmarks'} onClick={() => setPanel(panel === 'bookmarks' ? null : 'bookmarks')} />
           </div>
@@ -440,8 +445,10 @@ function ReaderView({ book, text, restoreOffset, initial }: Loaded) {
           <NotesPanelBody annotations={annotations} unresolved={highlights.unresolved} onGoTo={goToHighlight} onEditNote={(item) => controls.editNote(item.key)} />
         </SidePanel>
       ) : null}
-      <BookmarkNoticeBar bookmarks={bookmarks} />
-      <BookmarkDialogs bookmarks={bookmarks} />
+      <div data-write className="contents">
+        <BookmarkNoticeBar bookmarks={bookmarks} />
+        <BookmarkDialogs bookmarks={bookmarks} />
+      </div>
 
       {/* From 1024 px the panel sits beside the text: the column moves aside rather than under it (its width, so its lines, stay). */}
       <main className={`pb-24 pt-10 ${panel !== null ? 'lg:pe-[300px]' : ''}`}>
@@ -450,7 +457,9 @@ function ReaderView({ book, text, restoreOffset, initial }: Loaded) {
       {/* Room under the text while the Needs attention bar shows (it stands over the bottom of the page), nothing otherwise. */}
       <div aria-hidden="true" style={{ height: controls.room }} />
       {/* After the text, so that Tab from a selection made with the keyboard reaches the highlight bar (Behaviour 10). */}
-      {controls.element}
+      <div data-write className="contents">
+        {controls.element}
+      </div>
 
       <footer className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background text-text">
         <div className="flex h-10 items-center gap-3 px-4">

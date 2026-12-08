@@ -158,11 +158,11 @@ export function BookDetailsPage({ bookId }: { bookId: string }) {
               <Link href={`/books/${book.id}`} className={buttonClass.primary}>
                 {book.progress === null ? 'Read this book' : 'Continue reading'}
               </Link>
-              <button type="button" className={buttonClass.secondary} onClick={() => setEditing(true)}>
+              <button type="button" data-write className={buttonClass.secondary} onClick={() => setEditing(true)}>
                 Edit details
               </button>
               {edited ? (
-                <button type="button" className={buttonClass.secondary} disabled={change.busy} onClick={useOriginal}>
+                <button type="button" data-write className={buttonClass.secondary} disabled={change.busy} onClick={useOriginal}>
                   Use original details
                 </button>
               ) : null}
@@ -196,7 +196,7 @@ export function BookDetailsPage({ bookId }: { bookId: string }) {
           ) : null}
         </p>
 
-        <section aria-labelledby="organise-heading" className="mt-4 rounded-xl border border-border bg-surface p-4">
+        <section data-write aria-labelledby="organise-heading" className="mt-4 rounded-xl border border-border bg-surface p-4">
           <h2 id="organise-heading" className="font-serif text-xl font-semibold">
             Organise
           </h2>
@@ -286,7 +286,7 @@ export function BookDetailsPage({ bookId }: { bookId: string }) {
           </ul>
         </section>
 
-        <section aria-labelledby="delete-heading" className="mt-10 rounded-xl border border-danger p-4">
+        <section data-write aria-labelledby="delete-heading" className="mt-10 rounded-xl border border-danger p-4">
           <h2 id="delete-heading" className="font-serif text-xl font-semibold text-danger">
             Delete this book
           </h2>

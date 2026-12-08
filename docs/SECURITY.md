@@ -1,6 +1,6 @@
 # Security and privacy
 
-Scope: the Windows local edition. Cloud authorization, delivery, retention and zero-spend operations are parked in [future/CLOUD.md](future/CLOUD.md).
+Scope: the Windows local edition, and its read-only hosted demo (*Demo mode* below). Cloud authorization, delivery, retention and zero-spend operations are parked in [future/CLOUD.md](future/CLOUD.md).
 
 ## Content isolation
 
@@ -27,6 +27,47 @@ No wildcard cross-origin access or unprotected filesystem endpoint. Other websit
 Keep private metadata, originals, resources, jobs and backups outside public web assets, build output and tracked source files. Use internal IDs and canonical paths confined to the data directory; reject traversal, absolute paths, UNC paths, alternate data streams, symlinks and hard links (D-025). Windows account permissions protect `%LOCALAPPDATA%`; do not claim protection from a compromised PC or automatic disk encryption. LAN/public serving is outside the version 1 contract.
 
 Worker isolation must be proven on Windows. Disk full, failed writes, interrupted imports and failed migrations must preserve acknowledged data. Restore must validate and stage the archive, keep the existing library if it fails, and require confirmation. Do not erase user-created backup files implicitly. See LOC requirements and DATA-06.
+
+## Demo mode
+
+The hosted demo (M-0007, [DES-0006](specs/DES-0006-hosted-read-only-demo.md)) is the same runtime started with `READNEST_DEMO=1`
+on a public host behind Cloudflare, serving a library made at image build time. It is off unless that setting and three others are
+given; with it off every rule above holds unchanged. What it changes:
+
+- **What it opens.** It listens on every interface on `$PORT`, because the host's router must reach it. There is no launch
+  link: a visitor without a session who asks for a page gets a new session and is sent back to that page. The cookie is
+  `__Host-readnest_session`, HttpOnly, `Secure`, `Path=/` with no Domain, and `SameSite=Lax` (so the link from the README
+  arrives signed in), with no `Max-Age`. A session lasts
+  30 minutes from its last use, at most 8 hours, and the runtime keeps at most 2000, dropping the least recently used.
+- **What stays refused.** Every request must name one of the two configured hosts (the app host, or the content host for
+  `/r/` only) and carry the edge header. Every method that changes something is refused with 403 `demo_read_only`, except
+  `POST /api/books/<uuid>/open` from the app origin with a session, which makes a read grant so an EPUB or PDF can be read
+  (at most 512 live grants, 4 per session). Reading changes nothing in the shared library: no position is saved, and a book is
+  not marked as opened. `/launch/` and `/__control/`, in any spelling, are not found. The interface hides every write action.
+- **Why the edge header.** Render gives the service a public `….onrender.com` address that does not pass through Cloudflare,
+  so Cloudflare's challenge and rate limit would not apply there. Cloudflare adds a secret header (`x-readnest-edge`, at least 32
+  characters, compared in constant time) to every request it forwards, and the runtime refuses any request without exactly that
+  value. The rule must *Set* the header so that a visitor's own value is replaced; a repeated header is refused. The secret lives
+  only in Render's settings and the Cloudflare rule.
+- **What it relies on outside the runtime.** Cloudflare's Managed Challenge on the app host, Bot Fight Mode and a rate limit on
+  opening books make floods harder, and the caps above bound what a flood can do. A client that passes the challenge once and
+  then sends requests without the session cookie makes a new session each time; to keep it from pushing every other visitor's
+  session out, one address (an IPv6 address by its /64 network) may open at most 20 new sessions a minute, after which it gets 429 (owner, 7 December 2026). This raises the cost
+  of a flood; it does not end it: 100 keys a minute fill the 2000 sessions, and a client holding an IPv6 /56 or /48 (common for
+  home lines) has hundreds of /64s, so it can still push every visitor out in under a minute. The
+  address is Cloudflare's `cf-connecting-ip` header, trusted because every request must come through Cloudflare (the edge
+  header); requests without a usable value share one count, so a missing header limits more, never less, and the runtime warns
+  once. A browser that refuses cookies is redirected until the limit stops it. Steps:
+  [deploy/demo/README.md](../deploy/demo/README.md).
+- **One site, two hosts.** On a PC the app (`127.0.0.1`) and the books (`localhost`) are different sites (DES-0002). In the
+  demo they are two subdomains of one domain, so they are the same site: a script inside a book, running on the content host
+  (the reader frames allow scripts), could set a `readnest_session` cookie for the whole domain, and the app host would then
+  see the visitor in that session. Closed (owner, 7 December 2026: "add the cookie prefix"): the demo's cookie is
+  `__Host-readnest_session`, which a browser accepts only from the host that set it (Secure, `Path=/`, no Domain), and the demo
+  reads only that name, so a planted `readnest_session` is ignored. Over http (`READNEST_DEMO_SCHEME=http`, tests only) a
+  browser refuses `__Host-` cookies, so that path keeps the plain name; the start warns.
+- **Books.** The demo's books are committed to the repository and public; add only books you may publish. They are imported at
+  build time by the ordinary import pipeline, with the same isolation as on a PC; no visitor can import.
 
 ## Privacy
 

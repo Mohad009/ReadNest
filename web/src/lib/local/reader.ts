@@ -22,7 +22,8 @@ async function sha256OfFile(file: string): Promise<string> {
   return hash.digest('hex');
 }
 
-export function createBookReader({ db, dataRoot, profileId, now = Date.now }: { db: DatabaseSync; dataRoot: string; profileId: string; now?: () => number }): BookReader {
+/** `readOnly` is the hosted demo (T-0077): reading there leaves the shared library as it is (no last-opened time, no status change). */
+export function createBookReader({ db, dataRoot, profileId, now = Date.now, readOnly = false }: { db: DatabaseSync; dataRoot: string; profileId: string; now?: () => number; readOnly?: boolean }): BookReader {
   // Only a TXT book has a text to serve; an EPUB or PDF is read through its read grant (DES-0002), so it is 404 here.
   const readyBook = db.prepare("SELECT content_hash, text_length FROM books WHERE profile_id = ? AND id = ? AND state = 'ready' AND format = 'txt'");
   const markOpened = db.prepare("UPDATE books SET last_opened_at = ?, revision = revision + CASE reading_status WHEN 'to_read' THEN 1 ELSE 0 END, reading_status = CASE reading_status WHEN 'to_read' THEN 'reading' ELSE reading_status END WHERE id = ? AND state = 'ready'");
@@ -41,7 +42,7 @@ export function createBookReader({ db, dataRoot, profileId, now = Date.now }: { 
         throw error;
       }
       if (text.length !== book.text_length) return { kind: 'refused', status: 409, code: 'content_mismatch' };
-      markOpened.run(new Date(now()).toISOString(), id);
+      if (!readOnly) markOpened.run(new Date(now()).toISOString(), id);
       return { kind: 'text', text };
     },
   };

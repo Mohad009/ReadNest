@@ -15,12 +15,12 @@ const webDir = import.meta.dirname;
 const print = console.log.bind(console);
 console.log = console.info = console.error;
 
-async function createNextApp({ port }: { port: number }): Promise<App> {
+async function createNextApp({ port, demo }: { port: number; demo: boolean }): Promise<App> {
   if (!existsSync(path.join(webDir, '.next', 'BUILD_ID'))) {
     throw new Error('There is no production build yet. Run npm run build in the web folder, then start again.');
   }
   const { default: next } = await import('next');
-  const app = next({ dev: false, dir: webDir, hostname: '127.0.0.1', port });
+  const app = next({ dev: false, dir: webDir, hostname: demo ? '0.0.0.0' : '127.0.0.1', port });
   await app.prepare();
   const handle = app.getRequestHandler();
   return { handle: (req, res) => handle(req, res), close: () => app.close() };
@@ -47,9 +47,18 @@ try {
 
 if (runtime) {
   const started = runtime;
-  print(`Readnest is running at ${started.origin}/`);
-  print(`Launch link (works once): ${started.launchLink}`);
-  if (!process.argv.slice(2).includes('--no-open')) openInBrowser(started.launchLink);
+  if (started.demo) {
+    // Demo mode: no launch link, no browser. The host's router forwards visitors to this port.
+    print(`Readnest demo (read-only) is listening on port ${started.port} for ${started.origin}/`);
+    // READNEST_DEMO_SCHEME=http exists for the browser test only (T-0081, N4): a public demo on http sends its cookie in the clear.
+    if (started.origin.startsWith('http:')) {
+      console.error('Warning: READNEST_DEMO_SCHEME=http is for tests only. A public demo must use https (leave READNEST_DEMO_SCHEME unset): on http the session cookie is not Secure and cannot use the __Host- prefix.');
+    }
+  } else {
+    print(`Readnest is running at ${started.origin}/`);
+    print(`Launch link (works once): ${started.launchLink}`);
+    if (!process.argv.slice(2).includes('--no-open')) openInBrowser(started.launchLink);
+  }
 
   let stopping = false;
   const shutdown = (): void => {

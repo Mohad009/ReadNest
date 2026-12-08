@@ -8,10 +8,11 @@ import path from 'node:path';
 import type { Duplex } from 'node:stream';
 import { SESSION_COOKIE_NAME, type LaunchLinkData } from '../contracts.ts';
 import { SESSION_TTL_SECONDS, createAuthStore, newToken, secretsMatch, type AuthStore } from './auth.ts';
-import { createContentServer, enforceContentHeaders, isBuildAsset, setContentHeaders, type ContentServer } from './content.ts';
+import { createContentServer, enforceContentHeaders, isBuildAsset, setContentHeaders, setFrameAncestor, type ContentServer } from './content.ts';
 import { assertUsableDataFolder } from './data-folder.ts';
 import { openDatabase, type DatabaseSync } from './database.ts';
-import { decideGate, sessionCookieValues } from './gate.ts';
+import { DEMO_CLIENT_ADDRESS_HEADER, DEMO_EDGE_HEADER, DEMO_PAGE_HEADER, DemoConfigError, createNewSessionLimiter, demoClientAddress, readDemoSettings, type DemoSettings, type NewSessionLimiter } from './demo.ts';
+import { decideGate, sessionCookieName, sessionCookieValues } from './gate.ts';
 import { createReadGrants } from './grants.ts';
 import { createImportService, type ImportOptions } from './imports.ts';
 import { createJobRunner, createWorkerSlot, reconcile, type RunnerOptions } from './jobs.ts';
@@ -25,7 +26,7 @@ import { createExportService } from './exports.ts';
 import { createLibrary } from './library.ts';
 import { acquireOwnerLock, clearStaleOwnerLock, type OwnerLock } from './lock.ts';
 import { migrateLibrary } from './migration-copies.ts';
-import { LAUNCH_REFUSED_PAGE, SESSION_EXPIRED_PAGE, sendApiData, sendApiError, sendPage, sendRedirect, sendText } from './pages.ts';
+import { DEMO_SESSION_EXPIRED_PAGE, DEMO_TOO_MANY_SESSIONS_PAGE, LAUNCH_REFUSED_PAGE, SESSION_EXPIRED_PAGE, sendApiData, sendApiError, sendPage, sendRedirect, sendText } from './pages.ts';
 import { prepareDataRoot, resolveDataRoot, storagePath } from './paths.ts';
 import { createPreparedFacts } from './prepared.ts';
 import { createProgressService } from './progress.ts';
@@ -39,6 +40,17 @@ import { assertPlainStorageFolders, ensureStorageFolders } from './storage.ts';
 
 export const DEFAULT_PORT = 47110;
 const HOST = '127.0.0.1';
+/** Demo mode listens on every interface (the host's router needs it), on $PORT. */
+const DEMO_HOST = '0.0.0.0';
+/**
+ * A demo visitor's session ends half an hour after its last use (it slides while the visitor reads, T-0076); at most this many
+ * are kept (the least recently used go first).
+ */
+export const DEMO_SESSION_TTL_SECONDS = 30 * 60;
+export const DEMO_MAX_SESSIONS = 2000;
+/** Read grants in demo mode: at most this many in all, and per session (T-0076; normal mode keeps 32, `GRANT_MAX_LIVE`). */
+export const DEMO_GRANT_MAX_LIVE = 512;
+export const DEMO_GRANT_MAX_PER_SESSION = 4;
 /** How long a graceful stop lets requests being served finish before it cuts their connections. */
 export const DEFAULT_DRAIN_MS = 10_000;
 
@@ -60,7 +72,8 @@ export type App = { handle: AppHandler; close?: () => Promise<void> };
 export type RuntimeOptions = {
   env?: Readonly<Record<string, string | undefined>>;
   /** Called once the port is known. Next.js is prepared here in production. */
-  createApp: (info: { port: number }) => Promise<App>;
+  /** `demo` is true in the hosted demo (T-0079): the app binds as the runtime does, without reading the environment again. */
+  createApp: (info: { port: number; demo: boolean }) => Promise<App>;
   now?: () => number;
   /** The build's static output (`.next/static`): the content host serves files from it under /_next/static/ and nothing else outside /r/. */
   staticDir?: string;
@@ -76,6 +89,8 @@ export type RuntimeOptions = {
   };
   /** The version a backup's manifest records; defaults to web/package.json's. */
   appVersion?: string;
+  /** Demo settings; by default they are read from the environment (READNEST_DEMO=1 and its three companions). Tests pass them. */
+  demo?: DemoSettings | null;
 };
 
 /** `web/package.json`'s version: the app version until the first release is tagged (DES-0005, Risks). */
@@ -99,7 +114,9 @@ export type Runtime = {
   db: DatabaseSync;
   /** What the API routes use: the library, the import request and the job runner. */
   services: LocalServices;
-  /** The one-use link printed at start-up. */
+  /** Demo mode is on: no launch link exists. */
+  demo: boolean;
+  /** The one-use link printed at start-up; empty in demo mode. */
   launchLink: string;
   /** A new one-use launch link, as `npm run open` gets from the control route. */
   issueLaunchLink(): string;
@@ -123,8 +140,15 @@ export function parsePort(value: string | undefined): number {
   return Number(value);
 }
 
-function sessionCookie(token: string): string {
-  return `${SESSION_COOKIE_NAME}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL_SECONDS}`;
+/**
+ * Demo cookies are Lax, not Strict: a visitor arriving from the README link would otherwise lose the cookie on the redirect back.
+ * They carry no Max-Age: the session slides on the server (T-0076), so a fixed cookie lifetime would cut a reader off mid-book.
+ */
+function sessionCookie(token: string, demo: DemoSettings | null = null): string {
+  // On https the demo cookie is `__Host-` (Secure, Path=/, no Domain): only the app host can set it (T-0099).
+  return demo
+    ? `${sessionCookieName(demo)}=${token}; HttpOnly;${demo.scheme === 'https' ? ' Secure;' : ''} SameSite=Lax; Path=/`
+    : `${SESSION_COOKIE_NAME}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL_SECONDS}`;
 }
 
 const STATUS_TEXT: Record<number, string> = { 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found' };
@@ -142,7 +166,12 @@ type Parts = {
   content: ContentServer;
   staticDir: string | null;
   backups: BackupService;
+  demo: DemoSettings | null;
+  /** Demo mode: new sessions per visitor address (owner, 7 December 2026). */
+  newSessions: NewSessionLimiter | null;
 };
+
+const firstHeader = (value: string | string[] | undefined): string | undefined => (Array.isArray(value) ? value[0] : value);
 
 function gateInput(parts: Parts, req: IncomingMessage, upgrade: boolean) {
   return {
@@ -151,7 +180,11 @@ function gateInput(parts: Parts, req: IncomingMessage, upgrade: boolean) {
     host: req.headers.host,
     origin: req.headers.origin,
     upgrade,
-    hasSession: () => sessionCookieValues(req.headers.cookie).some((value) => parts.auth.isSessionValid(value)),
+    edgeHeader: parts.demo ? firstHeader(req.headers[DEMO_EDGE_HEADER]) : undefined,
+    hasSession: () =>
+      sessionCookieValues(req.headers.cookie, sessionCookieName(parts.demo)).some((value) =>
+        parts.demo ? parts.auth.useDemoSession(value, DEMO_SESSION_TTL_SECONDS * 1000) : parts.auth.isSessionValid(value),
+      ),
   };
 }
 
@@ -162,23 +195,48 @@ function failed(res: ServerResponse, error: unknown): void {
   else res.destroy();
 }
 
+/** Said once per process: a demo request without the visitor's address means Cloudflare is not in front, or not as expected. */
+let warnedNoAddress = false;
+
 /** `expectContinue`: the client sent Expect: 100-continue, so it is told to send its body only when the gate lets the request through. */
 function handleRequest(parts: Parts, req: IncomingMessage, res: ServerResponse, expectContinue = false): void {
   const method = req.method ?? 'GET';
   const head = method === 'HEAD';
-  const decision = decideGate(gateInput(parts, req, false), parts.port);
+  const decision = decideGate(gateInput(parts, req, false), parts.port, parts.demo);
 
+  // Only the runtime says whether a page is the hosted demo's (T-0079): a client's own copy of the header is dropped, and it is
+  // set below for app-host requests in demo mode. The root layout reads it; the frame page on the content host never has it.
+  delete req.headers[DEMO_PAGE_HEADER];
   switch (decision.kind) {
     case 'refuse':
       // Every response from the content origin carries its headers, a refusal too (DES-0002, rule 6).
-      if (req.headers.host === `localhost:${parts.port}`) setContentHeaders(res, parts.port);
+      if (req.headers.host === (parts.demo?.contentHost ?? `localhost:${parts.port}`)) setContentHeaders(res, parts.port);
       if (decision.json) sendApiError(res, decision.status, decision.code, head);
-      else sendPage(res, decision.status, SESSION_EXPIRED_PAGE, head);
+      else sendPage(res, decision.status, parts.demo ? DEMO_SESSION_EXPIRED_PAGE : SESSION_EXPIRED_PAGE, head);
       return;
     case 'launch': {
       const session = parts.auth.exchangeLaunchToken(decision.token);
       if (session === null) sendPage(res, 403, LAUNCH_REFUSED_PAGE);
       else sendRedirect(res, '/', { 'Set-Cookie': sessionCookie(session) });
+      return;
+    }
+    case 'demo-session': {
+      // Nobody launches a demo, so a visitor's first request for `/` opens a short session and comes straight back. One address
+      // may open only so many a minute, so a client past Cloudflare's challenge cannot push every other visitor's session out by
+      // dropping its cookie (the cap of DEMO_MAX_SESSIONS drops the least recently used). Requests without a usable address share
+      // one count (fail safe).
+      const address = demoClientAddress(req.headers[DEMO_CLIENT_ADDRESS_HEADER]);
+      if (address === '' && !warnedNoAddress) {
+        warnedNoAddress = true;
+        console.error(`Warning: a demo request came without a usable ${DEMO_CLIENT_ADDRESS_HEADER} header; such requests share one limit on new sessions. Is Cloudflare in front?`);
+      }
+      if (parts.newSessions !== null && !parts.newSessions.allow(address)) {
+        res.setHeader('Retry-After', '60');
+        sendPage(res, 429, DEMO_TOO_MANY_SESSIONS_PAGE, head);
+        return;
+      }
+      const session = parts.auth.issueDemoSession(DEMO_SESSION_TTL_SECONDS * 1000, DEMO_MAX_SESSIONS);
+      sendRedirect(res, decision.location, { 'Set-Cookie': sessionCookie(session, parts.demo) });
       return;
     }
     case 'control': {
@@ -200,7 +258,10 @@ function handleRequest(parts: Parts, req: IncomingMessage, res: ServerResponse, 
       // The gate has let it through (Host, Origin for changes, session); a backup's file is sent here, not by Next.js.
       const backupFile = BACKUP_FILE_PATH.exec(req.url ?? '');
       if (backupFile !== null) parts.backups.serveFile(req, res, backupFile[1]);
-      else handOver(parts, req, res, expectContinue);
+      else {
+        if (parts.demo) req.headers[DEMO_PAGE_HEADER] = '1';
+        handOver(parts, req, res, expectContinue);
+      }
       return;
     }
     case 'content-static':
@@ -248,7 +309,7 @@ async function serveGrant(parts: Parts, req: IncomingMessage, res: ServerRespons
 }
 
 function handleUpgrade(parts: Parts, req: IncomingMessage, socket: Duplex): void {
-  const decision = decideGate(gateInput(parts, req, true), parts.port);
+  const decision = decideGate(gateInput(parts, req, true), parts.port, parts.demo);
   // The production app has no WebSocket endpoints, so an upgrade that passes the gate is simply not found.
   rejectUpgrade(socket, decision.kind === 'refuse' ? decision.status : 404);
 }
@@ -271,7 +332,7 @@ async function drainServer(server: http.Server, drainMs: number): Promise<void> 
   }
 }
 
-function listen(server: http.Server, port: number): Promise<number> {
+function listen(server: http.Server, port: number, host: string): Promise<number> {
   return new Promise((resolve, reject) => {
     const onError = (error: NodeJS.ErrnoException) => {
       if (error.code === 'EADDRINUSE') {
@@ -283,7 +344,7 @@ function listen(server: http.Server, port: number): Promise<number> {
       }
     };
     server.once('error', onError);
-    server.listen({ port, host: HOST, exclusive: true }, () => {
+    server.listen({ port, host, exclusive: true }, () => {
       server.off('error', onError);
       const address = server.address();
       resolve(typeof address === 'object' && address !== null ? address.port : port);
@@ -294,7 +355,14 @@ function listen(server: http.Server, port: number): Promise<number> {
 export async function startRuntime(options: RuntimeOptions): Promise<Runtime> {
   const env = options.env ?? process.env;
   const now = options.now ?? Date.now;
-  const port = parsePort(env.READNEST_PORT);
+  let demo: DemoSettings | null;
+  try {
+    demo = options.demo !== undefined ? options.demo : readDemoSettings(env);
+  } catch (error) {
+    if (error instanceof DemoConfigError) throw new StartupError(error.message, { cause: error });
+    throw error;
+  }
+  const port = demo ? parsePort(env.PORT ?? env.READNEST_PORT) : parsePort(env.READNEST_PORT);
 
   let dataRoot: string | undefined;
   let lock: OwnerLock | undefined;
@@ -309,6 +377,7 @@ export async function startRuntime(options: RuntimeOptions): Promise<Runtime> {
   let uninstallServices: (() => void) | undefined;
 
   const cleanup = async (): Promise<void> => {
+    setFrameAncestor(null);
     // runtime.json goes first. Once the server stops accepting, nothing answers on its port, and a starter that found that
     // port silent beside a lock held by a running process would take the lock from a runtime that is still finishing.
     if (dataRoot && wroteRuntimeFile) removeRuntimeFile(dataRoot);
@@ -359,7 +428,17 @@ export async function startRuntime(options: RuntimeOptions): Promise<Runtime> {
     // One worker at a time, for imports and a restore's books alike (DES-0005).
     const slot = createWorkerSlot();
     runner = createJobRunner({ db, dataRoot, now, slot, ...options.overrides?.runner });
-    const grants = createReadGrants({ db, dataRoot, profileId: auth.profileId, contentOrigin: () => `http://localhost:${parts.port}`, now });
+    const grants = createReadGrants({
+      db,
+      dataRoot,
+      profileId: auth.profileId,
+      contentOrigin: () => (demo ? `${demo.scheme}://${demo.contentHost}` : `http://localhost:${parts.port}`),
+      now,
+      cookieName: sessionCookieName(demo),
+      demo: demo
+        ? { maxLive: DEMO_GRANT_MAX_LIVE, maxPerSession: DEMO_GRANT_MAX_PER_SESSION, onUse: (sessionId) => auth.slideDemoSession(sessionId, DEMO_SESSION_TTL_SECONDS * 1000) }
+        : undefined,
+    });
     deletions = createDeletionService({ db, dataRoot, profileId: auth.profileId, grants, now, log, removeFolder: options.overrides?.removeFolder });
     // Every book that was being deleted when the runtime stopped is finished before it serves (DES-0004, I24); a failure is recorded, and Retry is offered.
     const resumed = await deletions.resume();
@@ -381,7 +460,7 @@ export async function startRuntime(options: RuntimeOptions): Promise<Runtime> {
       bookEdits: createBookEditService({ db, profileId: auth.profileId, library, now }),
       collections: createCollectionService({ db, profileId: auth.profileId, now }),
       deletions,
-      reader: createBookReader({ db, dataRoot, profileId: auth.profileId, now }),
+      reader: createBookReader({ db, dataRoot, profileId: auth.profileId, now, readOnly: demo !== null }),
       exports: createExportService({ db, dataRoot, profileId: auth.profileId, prepared, now }),
       grants,
       progress: createProgressService({ db, profileId: auth.profileId, prepared, now }),
@@ -393,11 +472,12 @@ export async function startRuntime(options: RuntimeOptions): Promise<Runtime> {
       runner,
       backups,
       restores,
+      demo: demo ? { appOrigin: `${demo.scheme}://${demo.appHost}` } : null,
     };
     uninstallServices = installServices(services);
 
     const controlSecret = newToken();
-    const parts: Parts = { auth, controlSecret, origin: '', port: 0, getApp: () => app, content: createContentServer({ db, dataRoot, grants, port: () => parts.port }), staticDir: options.staticDir ? path.resolve(options.staticDir) : null, backups };
+    const parts: Parts = { auth, controlSecret, origin: '', port: 0, getApp: () => app, content: createContentServer({ db, dataRoot, grants, port: () => parts.port }), staticDir: options.staticDir ? path.resolve(options.staticDir) : null, backups, demo, newSessions: demo ? createNewSessionLimiter() : null };
     server = http.createServer((req, res) => {
       try {
         handleRequest(parts, req, res);
@@ -424,11 +504,12 @@ export async function startRuntime(options: RuntimeOptions): Promise<Runtime> {
       else socket.destroy();
     });
 
-    const boundPort = await listen(server, port);
+    const boundPort = await listen(server, port, demo ? DEMO_HOST : HOST);
     parts.port = boundPort;
-    parts.origin = `http://${HOST}:${boundPort}`;
+    parts.origin = demo ? `${demo.scheme}://${demo.appHost}` : `http://${HOST}:${boundPort}`;
+    if (demo) setFrameAncestor(parts.origin);
 
-    app = await options.createApp({ port: boundPort });
+    app = await options.createApp({ port: boundPort, demo: demo !== null });
     writeRuntimeFile(dataRoot, { pid: process.pid, port: boundPort, control_secret: controlSecret });
     wroteRuntimeFile = true;
     runner.wake(); // jobs requeued by reconcile resume now that the app is up
@@ -436,18 +517,20 @@ export async function startRuntime(options: RuntimeOptions): Promise<Runtime> {
     restores.wake();
 
     const issueLaunchLink = (): string => {
+      if (demo) throw new Error('A demo has no launch links.');
       auth.purgeExpired();
       return `${parts.origin}/launch/${auth.issueLaunchToken()}`;
     };
     let stopping: Promise<void> | null = null;
     return {
       port: boundPort,
-      host: `${HOST}:${boundPort}`,
+      host: demo ? demo.appHost : `${HOST}:${boundPort}`,
       origin: parts.origin,
       dataRoot,
       db,
       services,
-      launchLink: issueLaunchLink(),
+      demo: demo !== null,
+      launchLink: demo ? '' : issueLaunchLink(),
       issueLaunchLink,
       stop() {
         stopping ??= cleanup();

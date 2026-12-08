@@ -49,7 +49,8 @@ export function BookMenu({ book, collections, actions, className }: { book: Libr
   const isMember = (collectionId: string): boolean => mine.members[collectionId] ?? book.collection_ids.includes(collectionId);
   const remember = (change: Partial<Omit<Chosen, 'book'>>): void => setChosen({ ...mine, ...change, members: { ...mine.members, ...change.members } });
 
-  const items = (): HTMLElement[] => [...(panel.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])];
+  // Items that are not drawn (the write actions in the read-only demo) cannot take focus, so arrow keys skip them.
+  const items = (): HTMLElement[] => [...(panel.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])].filter((item) => item.getClientRects().length > 0);
 
   // The first item takes focus when the menu opens.
   useEffect(() => {
@@ -136,6 +137,7 @@ export function BookMenu({ book, collections, actions, className }: { book: Libr
             </button>
             <button
               type="button"
+              data-write
               role="menuitem"
               tabIndex={-1}
               className={itemClass}
@@ -149,7 +151,7 @@ export function BookMenu({ book, collections, actions, className }: { book: Libr
               Export notes…
             </button>
           </div>
-          <div role="group" aria-label="Status" className="mt-1 border-t border-border pt-1">
+          <div data-write role="group" aria-label="Status" className="mt-1 border-t border-border pt-1">
             {READING_STATUSES.map((value) => (
               <button
                 key={value}
@@ -172,7 +174,7 @@ export function BookMenu({ book, collections, actions, className }: { book: Libr
               </button>
             ))}
           </div>
-          <div role="group" aria-label="Favorite" className="mt-1 border-t border-border pt-1">
+          <div data-write role="group" aria-label="Favorite" className="mt-1 border-t border-border pt-1">
             <button type="button" role="menuitemcheckbox" aria-checked={favorite} tabIndex={-1} className={itemClass} onClick={() => choose(() => {
               remember({ favorite: !favorite });
               actions.setFavorite(book, !favorite);
@@ -181,7 +183,7 @@ export function BookMenu({ book, collections, actions, className }: { book: Libr
               Favorite
             </button>
           </div>
-          <div role="group" aria-label="Collections" className="mt-1 border-t border-border pt-1">
+          <div data-write role="group" aria-label="Collections" className="mt-1 border-t border-border pt-1">
             {collections === null || collections.length === 0 ? (
               <p className="px-3 py-2 text-sm text-text-muted">No collections yet.</p>
             ) : (

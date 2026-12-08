@@ -5,7 +5,7 @@
 // A list that cannot be read keeps what was shown and says so; it is never taken for "nothing is pending". No React imports.
 import type { DeletionEntry } from '../../lib/contracts.ts';
 import { toFailure, type ApiClient, type ApiFailure } from '../api/client.ts';
-import { RUNTIME_STOPPED_MESSAGE, SESSION_EXPIRED_MESSAGE } from '../api/messages.ts';
+import { RUNTIME_STOPPED_MESSAGE, sessionExpiredMessage } from '../api/messages.ts';
 import { isRetryable } from './book-changes.ts';
 
 /** How long after a read that still shows a pending deletion the list is read again. */
@@ -49,7 +49,7 @@ export function countsOf(view: DeletionsView): { pending: number; failed: number
 export function retryProblem(failure: ApiFailure): string | null {
   if (failure.status === 404 || failure.code === 'not_retryable') return null;
   if (failure.kind === 'runtime_stopped') return RUNTIME_STOPPED_MESSAGE;
-  if (failure.kind === 'session_expired') return SESSION_EXPIRED_MESSAGE;
+  if (failure.kind === 'session_expired') return sessionExpiredMessage();
   if (isRetryable(failure)) return 'Readnest could not try again just now. Choose Retry once more.';
   return `Readnest could not try again${failure.status > 0 ? ` (error ${failure.status})` : ''}.`;
 }

@@ -34,7 +34,7 @@ import { epubBookmark } from '../annotations/bookmark-places.ts';
 import { BookmarkDialogs, BookmarkNoticeBar, BookmarksPanelBody } from '../annotations/bookmarks-panel.tsx';
 import { useBookmarks } from '../annotations/use-bookmarks.ts';
 import { api, isApiFailure } from '../api/client.ts';
-import { RUNTIME_STOPPED_MESSAGE, SESSION_EXPIRED_MESSAGE } from '../api/messages.ts';
+import { RUNTIME_STOPPED_MESSAGE, sessionExpiredMessage } from '../api/messages.ts';
 import { ProgressBar } from '../library/book-card.tsx';
 import { createFrameSearch } from '../search/frame-search.ts';
 import { SearchPanelBody } from '../search/search-panel.tsx';
@@ -48,6 +48,7 @@ import { AppearanceControls, BackToLibrary, BookDetailsButton, ContentsList, Sav
 import { useShownTitle } from './use-shown-title.ts';
 import { readPending } from './save-controller.ts';
 import { describeSave, epubOrdinal, type InitialSave } from './save-machine.ts';
+import { useDemo } from '../demo/demo-mode.tsx';
 import { pageStorage, useFrameSave } from './use-frame-save.ts';
 import { usePreferences } from './use-preferences.ts';
 
@@ -85,7 +86,8 @@ export function EpubReader({
     const epubPending = pending !== null && pending.epub !== undefined ? pending : null;
     return { revision: progress.revision, savedOffset: null, pending: epubPending, start: startOf(book.content_hash, progress.locator, epubPending) };
   });
-  const { save, controllerRef } = useFrameSave({ bookId: book.id, contentHash: book.content_hash, grant: opened.grant, initial });
+  const demo = useDemo();
+  const { save, controllerRef } = useFrameSave({ bookId: book.id, contentHash: book.content_hash, grant: opened.grant, initial, readOnly: demo });
 
   const frameRef = useRef<HTMLIFrameElement>(null);
   const proxyRef = useRef<FrameProxy | null>(null);
@@ -182,16 +184,18 @@ export function EpubReader({
   );
 
   // The proxy listens before the frame is given its address, so its first message (frame-ready) is never missed.
+  // The content origin is the frame URL's own (T-0070): `http://localhost:<port>` locally, the content host in the hosted demo.
+  const frameOrigin = new URL(opened.frame_url).origin;
   useEffect(() => {
     const frame = frameRef.current;
     if (frame === null) return undefined;
-    const proxy = createFrameProxy({ target: window, frame, port: window.location.port, onMessage });
+    const proxy = createFrameProxy({ target: window, frame, port: window.location.port, origin: frameOrigin, onMessage });
     proxyRef.current = proxy;
     return () => {
       proxy.dispose();
       proxyRef.current = null;
     };
-  }, [onMessage]);
+  }, [onMessage, frameOrigin]);
 
   // The frame is given its address once the saved preferences are known, so the book opens in them (the proxy already listens).
   const frameSrc = loaded ? opened.frame_url : undefined;
@@ -210,6 +214,8 @@ export function EpubReader({
   const chooseDirection = (value: DirectionSetting): void => {
     setDirection(value);
     proxyRef.current?.send({ type: 'direction', direction: value });
+    // The hosted demo keeps the choice on screen and saves nothing (milestone review at e269d49).
+    if (demo) return;
     // The override's revision is not in the open answer: the first change starts from 0 and adopts the revision a 409 reports
     // (T-0011's review, F4). Saves go one after another, so a later choice is never overtaken by an earlier one.
     directionQueue.current = directionQueue.current.then(async () => {
@@ -329,7 +335,7 @@ export function EpubReader({
     }
   };
 
-  const view = describeSave(save, { runtimeStopped: RUNTIME_STOPPED_MESSAGE, sessionExpired: SESSION_EXPIRED_MESSAGE });
+  const view = describeSave(save, { runtimeStopped: RUNTIME_STOPPED_MESSAGE, sessionExpired: sessionExpiredMessage() });
   const percent = position === null ? (initial.start === null ? 0 : null) : percentOf(position.total_progression);
   const atFirst = position === null || position.chapter_index <= 0;
   const atLast = position === null || position.chapter_index >= position.chapter_count - 1;
@@ -385,7 +391,9 @@ export function EpubReader({
             <div ref={appearanceButton} className="contents">
               <ToolButton wideLabels label="Appearance" icon={<TextSizeIcon />} pressed={panel === 'appearance'} onClick={() => setPanel(panel === 'appearance' ? null : 'appearance')} />
             </div>
-            <ToolButton wideLabels label="Bookmark this place" icon={<BookmarkPlusIcon />} unavailable={phase !== 'ready' || position === null} onClick={bookmarkHere} />
+            <span data-write className="contents">
+              <ToolButton wideLabels label="Bookmark this place" icon={<BookmarkPlusIcon />} unavailable={phase !== 'ready' || position === null} onClick={bookmarkHere} />
+            </span>
             <div ref={bookmarksButton} className="contents">
               <ToolButton wideLabels label="Bookmarks" icon={<BookmarkIcon />} pressed={panel === 'bookmarks'} onClick={() => setPanel(panel === 'bookmarks' ? null : 'bookmarks')} />
             </div>
@@ -432,8 +440,12 @@ export function EpubReader({
           <NotesPanelBody annotations={annotations} unresolved={unresolved} onGoTo={goToHighlight} onEditNote={(item) => controls.editNote(item.key)} />
         </SidePanel>
       ) : null}
-      <BookmarkNoticeBar bookmarks={bookmarks} />
-      <BookmarkDialogs bookmarks={bookmarks} />
+      <div data-write className="contents">
+        <BookmarkNoticeBar bookmarks={bookmarks} />
+      </div>
+      <div data-write className="contents">
+        <BookmarkDialogs bookmarks={bookmarks} />
+      </div>
       {note === null ? null : <FootnoteDialog text={note} onClose={closeNote} returnTo={() => frameRef.current} />}
 
       <main className="relative min-h-0 flex-1" style={{ backgroundColor: appearance.colours.canvas }}>
@@ -459,7 +471,9 @@ export function EpubReader({
 
       {/* The room the Needs attention bar takes while it shows (it stands over the bottom of the page), nothing otherwise. */}
       <div aria-hidden="true" className="shrink-0" style={{ height: controls.room }} />
-      {controls.element}
+      <div data-write className="contents">
+        {controls.element}
+      </div>
 
       <footer className="relative z-10 shrink-0 border-t border-border bg-background">
         <div className="flex h-10 items-center gap-3 px-4">

@@ -125,7 +125,7 @@ export function makeHarness(parent: string, name: string, options: HarnessOption
     ...options.restores,
     freeBytes: options.restores?.freeBytes ?? (async () => 10 * 1024 * 1024 * 1024),
   });
-  const services: LocalServices = { dataRoot: root, library, bookEdits, collections, deletions, reader, exports, grants, progress, bookmarks, annotations, preferences, direction, imports, runner, backups, restores };
+  const services: LocalServices = { dataRoot: root, library, bookEdits, collections, deletions, reader, exports, grants, progress, bookmarks, annotations, preferences, direction, imports, runner, backups, restores, demo: null };
   const uninstall = options.install ? installServices(services) : () => undefined;
   return {
     root,

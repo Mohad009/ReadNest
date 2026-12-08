@@ -1,7 +1,8 @@
 // Read grants (DES-0002, "Two hosts on one port" rules 3 and 4; D-029). Opening an EPUB or PDF creates a grant: 32 random
 // bytes as base64url, kept only in this process's memory under its SHA-256 with the book, the session, the creation time and
 // the last use. It lasts until the reader closes it, until 8 hours pass without a request, until its session is revoked or
-// expires, or until the runtime stops; at most 32 live at once, the least recently used dropped first.
+// expires, or until the runtime stops; at most 32 live at once, the least recently used dropped first (the hosted demo sets
+// its own limits: `demo` below).
 //
 // Every use rechecks, in this order: the grant exists and has not gone idle; its session is still valid; its book still
 // exists and is ready. They are read from SQLite at the request, so a revoked session or a deleted book ends a grant at once
@@ -33,7 +34,7 @@ export type OpenOutcome = { kind: 'opened'; data: OpenedBook } | { kind: 'refuse
 export type ReadGrants = {
   /**
    * Opens a ready EPUB or PDF for the caller: checks its prepared manifest against the book, sets `last_opened_at` and moves
-   * an unread book to Reading (as TXT does), and creates the grant. `cookieHeader` is the request's Cookie header; the gate has
+   * an unread book to Reading (as TXT does; neither in demo mode, T-0077), and creates the grant. `cookieHeader` is the request's Cookie header; the gate has
    * already required a valid session, which is looked up again here to bind the grant to it. `id` is a UUID already parsed.
    */
   open(id: string, cookieHeader: string | null): Promise<OpenOutcome>;
@@ -57,13 +58,22 @@ type ReadGrantsOptions = {
   /** The content origin, `http://localhost:<port>`; asked when a grant is opened, since the port is known only once listening. */
   contentOrigin: () => string;
   now?: () => number;
+  /**
+   * Demo mode only (T-0076): no grant is ever closed there (the gate refuses `DELETE /api/grants/:g`) and many visitors share the
+   * runtime, so the limits differ: `maxLive` in all (instead of 32), at most `maxPerSession` for one session (its least recently
+   * used dropped first), and `onUse` told the grant's session at every use so the session slides while its visitor reads.
+   */
+  demo?: { maxLive: number; maxPerSession: number; onUse: (sessionId: string) => void };
+  /** The session cookie's name (default `readnest_session`; `__Host-readnest_session` in a demo on https, T-0099). */
+  cookieName?: string;
 };
 
 const iso = (ms: number): string => new Date(ms).toISOString();
 
 type BookRow = { format: BookFormat; content_hash: string; direction_override: 'ltr' | 'rtl' | null };
 
-export function createReadGrants({ db, dataRoot, profileId, contentOrigin, now = Date.now }: ReadGrantsOptions): ReadGrants {
+export function createReadGrants({ db, dataRoot, profileId, contentOrigin, now = Date.now, demo, cookieName }: ReadGrantsOptions): ReadGrants {
+  const maxLive = demo?.maxLive ?? GRANT_MAX_LIVE;
   // A Map keeps insertion order, and a use re-inserts, so the first key is always the least recently used grant.
   const live = new Map<string, Grant>();
 
@@ -73,7 +83,7 @@ export function createReadGrants({ db, dataRoot, profileId, contentOrigin, now =
   const markOpened = db.prepare("UPDATE books SET last_opened_at = ?, revision = revision + CASE reading_status WHEN 'to_read' THEN 1 ELSE 0 END, reading_status = CASE reading_status WHEN 'to_read' THEN 'reading' ELSE reading_status END WHERE id = ? AND state = 'ready'");
 
   const sessionOf = (cookieHeader: string | null): string | null => {
-    for (const value of sessionCookieValues(cookieHeader ?? undefined)) {
+    for (const value of sessionCookieValues(cookieHeader ?? undefined, cookieName)) {
       if (!isTokenShape(value)) continue;
       const row = sessionByToken.get(hashToken(value), iso(now())) as { id: string } | undefined;
       if (row) return row.id;
@@ -116,9 +126,15 @@ export function createReadGrants({ db, dataRoot, profileId, contentOrigin, now =
       if (!book || book.format === 'txt' || book.content_hash !== before.content_hash) return refused(404, 'not_found');
 
       const at = now();
-      markOpened.run(iso(at), id);
+      // The hosted demo is read-only: opening a book there changes nothing in the shared library (T-0077).
+      if (!demo) markOpened.run(iso(at), id);
       const grant = newToken();
-      if (live.size >= GRANT_MAX_LIVE) {
+      if (demo) {
+        // The session's own grants, least recently used first (the Map's order); the oldest go until one more fits.
+        const own = [...live].filter(([, held]) => held.sessionId === sessionId).map(([key]) => key);
+        for (const key of own.slice(0, Math.max(0, own.length - demo.maxPerSession + 1))) live.delete(key);
+      }
+      if (live.size >= maxLive) {
         const oldest = live.keys().next();
         if (!oldest.done) live.delete(oldest.value);
       }
@@ -150,6 +166,7 @@ export function createReadGrants({ db, dataRoot, profileId, contentOrigin, now =
         return null;
       }
       found.lastUsedAt = at;
+      demo?.onUse(found.sessionId);
       live.delete(key);
       live.set(key, found);
       return { bookId: found.bookId, format: book.format };

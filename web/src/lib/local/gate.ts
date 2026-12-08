@@ -9,6 +9,8 @@
 // localhost:<port> is the content origin, which serves only GET and HEAD under /r/<grant>/ and the build's static
 // assets, reads no cookie, and refuses everything else with 403 `host_refused`.
 import { SESSION_COOKIE_NAME, type ErrorCode } from '../contracts.ts';
+import { secretsMatch } from './auth.ts';
+import { DEMO_SECURE_COOKIE_NAME, type DemoSettings } from './demo.ts';
 
 /** Methods that only read. Anything else must carry the exact Origin (DES-0001 lists POST, PUT, PATCH, DELETE). */
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -24,6 +26,8 @@ export type GateRequest = {
   origin: string | undefined;
   /** A WebSocket (or other) upgrade request. */
   upgrade: boolean;
+  /** The `x-readnest-edge` header; read only in demo mode. */
+  edgeHeader?: string | undefined;
   /** Asked only when the session decides the outcome, so refused requests cost no database read. */
   hasSession: () => boolean;
 };
@@ -33,6 +37,8 @@ export type GateDecision =
   | { kind: 'launch'; token: string }
   | { kind: 'control' }
   | { kind: 'pass' }
+  /** Demo mode only: a visitor with no session asked for a page; the runtime issues a short-lived session and redirects to `location`. */
+  | { kind: 'demo-session'; location: string }
   /** Content host: a GET or HEAD under /r/. The grant and the path are checked by the content server (DES-0002, rules 4 and 5). */
   | { kind: 'content-grant'; pathname: string }
   /** Content host: a path under /_next/static/ with no dot segment; the runtime serves it only if the build has that file. */
@@ -75,6 +81,11 @@ export const STATIC_PREFIX = '/_next/static/';
  * (DES-0002, rule 1): they exist for the content host.
  */
 export function reachesContentRoute(pathname: string): boolean {
+  return resolvedSegments(pathname)[0]?.toLowerCase() === 'r';
+}
+
+/** The segments a path names once decoded and with empty, `.` and `..` segments resolved, as a server that normalises it would. */
+function resolvedSegments(pathname: string): string[] {
   const parts: string[] = [];
   for (const segment of pathname.split('/')) {
     let decoded = segment;
@@ -87,7 +98,7 @@ export function reachesContentRoute(pathname: string): boolean {
     if (decoded === '..') parts.pop();
     else parts.push(decoded);
   }
-  return parts[0]?.toLowerCase() === 'r';
+  return parts;
 }
 
 /** True for a decoded segment that is, or contains, something a path must never name: `.`, `..`, a slash, a backslash or NUL. */
@@ -115,7 +126,69 @@ function decideContent(request: GateRequest, method: string, pathname: string | 
   return refused;
 }
 
-export function decideGate(request: GateRequest, port: number): GateDecision {
+/**
+ * Where a new demo visitor goes back to: the page asked for with its query (T-0081, N1), if it is a plain absolute path on this
+ * host; otherwise `/`. A query with a control character is dropped, the path kept.
+ */
+function demoLocation(pathname: string, url: string): string {
+  if (pathname.startsWith('//') || /[\\\u0000-\u001f\u007f]/.test(pathname)) return '/';
+  const rest = url.slice(pathname.length);
+  const query = rest.startsWith('?') ? rest.split('#')[0] ?? '' : '';
+  return query.length > 1 && !/[\u0000-\u001f\u007f\s]/.test(query) ? pathname + query : pathname;
+}
+
+/** The session cookie's name: `__Host-readnest_session` in a demo on https, else `readnest_session` (T-0099). */
+export function sessionCookieName(demo: Pick<DemoSettings, 'scheme'> | null): string {
+  return demo !== null && demo.scheme === 'https' ? DEMO_SECURE_COOKIE_NAME : SESSION_COOKIE_NAME;
+}
+
+/** The first segment a path names, decoded, with dot and empty segments resolved, in lower case (T-0080). */
+const firstSegment = (pathname: string): string => resolvedSegments(pathname)[0]?.toLowerCase() ?? '';
+
+/** `POST /api/books/<uuid>/open`, the demo's only allowed change (T-0076). The UUID is checked again by the route. */
+const DEMO_OPEN_PATH = /^\/api\/books\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/open$/i;
+
+/**
+ * Demo mode (SECURITY.md, "Demo mode"): the two configured hosts replace 127.0.0.1/localhost, every request must carry the
+ * edge secret, nothing may change but opening an EPUB or PDF (T-0076), and the launch and control routes do not exist.
+ * Nobody launches a demo, so a visitor with no session who asks for a page is given one.
+ */
+function decideDemoGate(request: GateRequest, demo: DemoSettings): GateDecision {
+  const method = request.method.toUpperCase();
+  const pathname = pathnameOf(request.url);
+  const onContent = request.host === demo.contentHost;
+  if (!onContent && request.host !== demo.appHost) return { kind: 'refuse', status: 403, code: 'host_refused', json: true };
+  if (typeof request.edgeHeader !== 'string' || !secretsMatch(request.edgeHeader, demo.edgeSecret)) {
+    return { kind: 'refuse', status: 403, code: 'host_refused', json: true };
+  }
+  // The production app has no WebSocket endpoints, so a demo has no use for an upgrade either.
+  if (request.upgrade) return { kind: 'refuse', status: 403, code: 'host_refused', json: true };
+  if (!READ_METHODS.has(method)) {
+    // The one change a visitor may ask for: opening an EPUB or PDF, which makes a read grant (T-0076). It needs the exact app
+    // Origin, as every change does in normal mode, and a session; the grant lives in memory only and is bounded (grants.ts).
+    if (onContent || method !== 'POST' || pathname === null || !DEMO_OPEN_PATH.test(pathname)) {
+      return { kind: 'refuse', status: 403, code: 'demo_read_only', json: true };
+    }
+    if (request.origin !== `${demo.scheme}://${demo.appHost}`) return { kind: 'refuse', status: 403, code: 'origin_refused', json: true };
+    return request.hasSession() ? { kind: 'pass' } : { kind: 'refuse', status: 401, code: 'session_expired', json: true };
+  }
+  if (onContent) return decideContent(request, method, pathname);
+
+  if (pathname === null) return { kind: 'refuse', status: 400, code: 'invalid_request', json: true };
+  if (reachesContentRoute(pathname)) return { kind: 'refuse', status: 404, code: 'not_found', json: true };
+  // Every spelling, encoded or in capitals, so nothing that looks like these routes reaches Next.js in the demo (T-0080).
+  const first = firstSegment(pathname);
+  if (first === 'launch' || first.startsWith('__control')) return { kind: 'refuse', status: 404, code: 'not_found', json: true };
+  if (!request.hasSession()) {
+    if (method === 'GET' && !isApiPath(pathname)) return { kind: 'demo-session', location: demoLocation(pathname, request.url ?? pathname) };
+    return { kind: 'refuse', status: 401, code: 'session_expired', json: isApiPath(pathname) };
+  }
+  if (isApiPath(pathname) && hasDotSegment(pathname)) return { kind: 'refuse', status: 400, code: 'invalid_request', json: true };
+  return { kind: 'pass' };
+}
+
+export function decideGate(request: GateRequest, port: number, demo?: DemoSettings | null): GateDecision {
+  if (demo) return decideDemoGate(request, demo);
   const method = request.method.toUpperCase();
   const pathname = pathnameOf(request.url);
 
@@ -153,14 +226,14 @@ export function decideGate(request: GateRequest, port: number): GateDecision {
   return { kind: 'pass' };
 }
 
-/** Every `readnest_session` value in a Cookie header, in order. Malformed pieces are skipped. */
-export function sessionCookieValues(header: string | undefined): string[] {
+/** Every value of the session cookie (`readnest_session`, or the name given) in a Cookie header, in order. Malformed pieces are skipped. */
+export function sessionCookieValues(header: string | undefined, name: string = SESSION_COOKIE_NAME): string[] {
   if (!header) return [];
   const values: string[] = [];
   for (const piece of header.split(';')) {
     const at = piece.indexOf('=');
     if (at < 0) continue;
-    if (piece.slice(0, at).trim() === SESSION_COOKIE_NAME) values.push(piece.slice(at + 1).trim());
+    if (piece.slice(0, at).trim() === name) values.push(piece.slice(at + 1).trim());
   }
   return values;
 }

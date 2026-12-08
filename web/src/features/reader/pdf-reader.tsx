@@ -30,7 +30,7 @@ import { pdfBookmark } from '../annotations/bookmark-places.ts';
 import { BookmarkDialogs, BookmarkNoticeBar, BookmarksPanelBody } from '../annotations/bookmarks-panel.tsx';
 import { PdfNotesNotice } from '../annotations/notes-panel.tsx';
 import { useBookmarks } from '../annotations/use-bookmarks.ts';
-import { RUNTIME_STOPPED_MESSAGE, SESSION_EXPIRED_MESSAGE } from '../api/messages.ts';
+import { RUNTIME_STOPPED_MESSAGE, sessionExpiredMessage } from '../api/messages.ts';
 import { ProgressBar } from '../library/book-card.tsx';
 import { createFrameSearch } from '../search/frame-search.ts';
 import { SearchPanelBody } from '../search/search-panel.tsx';
@@ -41,6 +41,7 @@ import { BackToLibrary, BookDetailsButton, ContentsList, SaveFailureBar, SaveSta
 import { useShownTitle } from './use-shown-title.ts';
 import { readPending } from './save-controller.ts';
 import { describeSave, pdfOrdinal, type InitialSave } from './save-machine.ts';
+import { useDemo } from '../demo/demo-mode.tsx';
 import { pageStorage, useFrameSave } from './use-frame-save.ts';
 
 /** The note an image-only PDF shows (DES-0002, Behaviour 5); its text is one the acceptance tests look for. */
@@ -75,7 +76,7 @@ export function PdfReader({
     const pdfPending = pending !== null && pending.pdf !== undefined ? pending : null;
     return { revision: progress.revision, savedOffset: null, pending: pdfPending, start: pdfStartOf(book.content_hash, progress.locator, pdfPending) };
   });
-  const { save, controllerRef } = useFrameSave({ bookId: book.id, contentHash: book.content_hash, grant: opened.grant, initial });
+  const { save, controllerRef } = useFrameSave({ bookId: book.id, contentHash: book.content_hash, grant: opened.grant, initial, readOnly: useDemo() });
 
   const frameRef = useRef<HTMLIFrameElement>(null);
   const proxyRef = useRef<FrameProxy | null>(null);
@@ -142,17 +143,19 @@ export function PdfReader({
   );
 
   // The proxy listens before the frame is given its address, so its first message (frame-ready) is never missed.
+  // The content origin is the frame URL's own (T-0070): `http://localhost:<port>` locally, the content host in the hosted demo.
+  const frameOrigin = new URL(opened.frame_url).origin;
   useEffect(() => {
     const frame = frameRef.current;
     if (frame === null) return undefined;
-    const proxy = createFrameProxy({ target: window, frame, port: window.location.port, onMessage });
+    const proxy = createFrameProxy({ target: window, frame, port: window.location.port, origin: frameOrigin, onMessage });
     proxyRef.current = proxy;
     setListening(true);
     return () => {
       proxy.dispose();
       proxyRef.current = null;
     };
-  }, [onMessage]);
+  }, [onMessage, frameOrigin]);
 
   const zoomTo = (action: PdfZoomAction): void => proxyRef.current?.send({ type: 'zoom', action });
 
@@ -199,7 +202,7 @@ export function PdfReader({
     }
   };
 
-  const view = describeSave(save, { runtimeStopped: RUNTIME_STOPPED_MESSAGE, sessionExpired: SESSION_EXPIRED_MESSAGE });
+  const view = describeSave(save, { runtimeStopped: RUNTIME_STOPPED_MESSAGE, sessionExpired: sessionExpiredMessage() });
   const ready = phase === 'ready' && position !== null;
   const percent = position === null ? null : pdfPercent(position.page, position.page_count);
 
@@ -253,7 +256,9 @@ export function PdfReader({
               }}
             />
           </div>
-          <ToolButton label="Bookmark this place" icon={<BookmarkPlusIcon />} unavailable={!ready} onClick={bookmarkHere} />
+          <span data-write className="contents">
+            <ToolButton label="Bookmark this place" icon={<BookmarkPlusIcon />} unavailable={!ready} onClick={bookmarkHere} />
+          </span>
           <div ref={bookmarksButton} className="contents">
             <ToolButton
               label="Bookmarks"
@@ -349,8 +354,12 @@ export function PdfReader({
           <PdfNotesNotice />
         </SidePanel>
       ) : null}
-      <BookmarkNoticeBar bookmarks={bookmarks} />
-      <BookmarkDialogs bookmarks={bookmarks} />
+      <div data-write className="contents">
+        <BookmarkNoticeBar bookmarks={bookmarks} />
+      </div>
+      <div data-write className="contents">
+        <BookmarkDialogs bookmarks={bookmarks} />
+      </div>
 
       <main className="relative min-h-0 flex-1 bg-surface-muted">
         {/* allow-scripts with allow-same-origin: the console's sandbox warning is expected, see the note in epub-reader.tsx. */}

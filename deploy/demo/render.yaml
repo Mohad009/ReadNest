@@ -1,0 +1,22 @@
+# Render Blueprint for the hosted read-only demo (T-0068); optional: deploy/demo/README.md gives the same settings click by click.
+# The three host and secret settings are entered in Render's dashboard (sync: false), never committed.
+services:
+  - type: web
+    name: readnest-demo
+    runtime: docker
+    dockerfilePath: ./deploy/demo/Dockerfile
+    dockerContext: .
+    # free sleeps after 15 minutes without visitors (the first visit then waits about a minute); starter is always on.
+    plan: free
+    autoDeploy: false
+    # No healthCheckPath: Render then only checks that the port is open. An HTTP check would be refused (403), because it does not
+    # come through Cloudflare and so has no edge header.
+    envVars:
+      - key: READNEST_DEMO
+        value: "1"
+      - key: READNEST_DEMO_APP_HOST
+        sync: false
+      - key: READNEST_DEMO_CONTENT_HOST
+        sync: false
+      - key: READNEST_DEMO_EDGE_SECRET
+        sync: false

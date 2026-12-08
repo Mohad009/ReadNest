@@ -18,7 +18,8 @@ export function grantFromPath(pathname: string): string | null {
   return match === null ? null : match[1];
 }
 
-export function FrameApp() {
+/** `appOrigin` is given only by the hosted demo (T-0070), where the app is not at `http://127.0.0.1:<port>`; it comes from the runtime. */
+export function FrameApp({ appOrigin: givenAppOrigin = null }: { appOrigin?: string | null } = {}) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -26,7 +27,7 @@ export function FrameApp() {
     const grant = grantFromPath(window.location.pathname);
     if (container === null || grant === null || window.parent === window) return undefined;
     const parent = window.parent;
-    const parentOrigin = appOrigin(window.location.port);
+    const parentOrigin = givenAppOrigin ?? appOrigin(window.location.port);
     const baseUrl = `${window.location.origin}/r/${grant}/`;
     const post = (message: FrameToAppMessage): void => parent.postMessage(message, parentOrigin);
 
@@ -174,7 +175,7 @@ export function FrameApp() {
       void adapter?.dispose();
       void pdf?.dispose();
     };
-  }, []);
+  }, [givenAppOrigin]);
 
   return (
     <main className="fixed inset-0 overflow-hidden">

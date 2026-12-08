@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEFAULT_LIBRARY_PREFERENCES, type LibraryPreferences } from '../../lib/contracts.ts';
 import { api, isApiFailure } from '../api/client.ts';
+import { useDemo } from '../demo/demo-mode.tsx';
 
 /** Conflicts answered in a row before the tab stops sending (another tab keeps changing them). */
 const MAX_CONFLICTS = 3;
@@ -26,6 +27,7 @@ type Pending = { operation_id: string; patch: Partial<LibraryPreferences> };
 
 export function useLibraryPreferences(): LibraryPreferencesHandle {
   const [preferences, setPreferences] = useState<LibraryPreferences>(DEFAULT_LIBRARY_PREFERENCES);
+  const demo = useDemo();
   const [loaded, setLoaded] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const revision = useRef(0);
@@ -58,6 +60,11 @@ export function useLibraryPreferences(): LibraryPreferencesHandle {
   }, []);
 
   const flush = useCallback(async (): Promise<void> => {
+    // The hosted demo applies a view or sort on screen and saves nothing (milestone review at e269d49).
+    if (demo) {
+      pending.current = null;
+      return;
+    }
     if (sending.current) return;
     sending.current = true;
     setSaveState('saving');
@@ -88,7 +95,7 @@ export function useLibraryPreferences(): LibraryPreferencesHandle {
     } finally {
       sending.current = false;
     }
-  }, []);
+  }, [demo]);
 
   const change = useCallback(
     (patch: Partial<LibraryPreferences>): void => {

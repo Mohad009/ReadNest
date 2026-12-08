@@ -8,6 +8,7 @@ import type { ApiError, ApiSuccess, ErrorCode } from '../contracts.ts';
 const MESSAGES: Partial<Record<ErrorCode, string>> = {
   host_refused: 'This request did not use the address Readnest runs at, so it was refused.',
   origin_refused: 'This request did not come from the Readnest page, so it was refused.',
+  demo_read_only: 'This is the read-only demo, so nothing can be changed. Download Readnest to use your own books.',
   session_expired:
     'Your Readnest session has ended or was never started. Run npm run open in the web folder to get a new link; anything unsaved stays in this tab.',
   control_refused: 'This request needs the control secret that the running Readnest keeps in its data folder.',
@@ -124,6 +125,16 @@ export const SESSION_EXPIRED_PAGE = page('Readnest: session expired', 'Your Read
   'This browser is not signed in to Readnest, or its session has expired.',
   'To get back in, open a terminal in the <code>web</code> folder and run <code>npm run open</code>. It prints a new link that works once and opens it in your browser. You do not need to restart Readnest.',
   'Anything you had not saved yet stays in the tab you left open, and Readnest keeps trying to save it once you are back in.',
+]);
+
+/** The hosted demo's version (T-0078): no terminal, no launch link; the next page asked for opens a new session. */
+export const DEMO_SESSION_EXPIRED_PAGE = page('Readnest demo: session ended', 'Your demo session has ended', [
+  'Demo sessions end after a while without reading. <a href="/">Open the demo again</a> or reload the page to keep reading.',
+]);
+
+export const DEMO_TOO_MANY_SESSIONS_PAGE = page('Readnest demo: please wait', 'Too many new visits at once', [
+  'The demo has just opened many visits from your address. Wait a minute, then <a href="/">open the demo again</a>.',
+  'If this keeps happening, your browser may be refusing cookies: the demo needs one to keep your visit.',
 ]);
 
 export const LAUNCH_REFUSED_PAGE = page('Readnest: launch link not accepted', 'This launch link cannot be used', [
