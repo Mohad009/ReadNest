@@ -19,6 +19,8 @@ Tasks:
   The note cites run 47997073951 at 94aa5ef (the older run is gone); the optional paid-plan rule matches `__Host-readnest_session=` and says it only slows clients that drop the cookie, the per-address limit of 20 new sessions a minute being the real control. README only: no CI dispatch.
 - [x] T-0103 — Milestone review nits for T-0102 (review pass at 073d87f)
   The paid-plan rule is a second rate-limiting rule with the same characteristics and action, never a custom block or challenge rule (every first visit has no cookie); DES-0006 cites run 47997073951 at 94aa5ef.
+- [x] T-0104 — "never a custom rule that blocks them" (owner, 8 December 2026: "2 (fix the one word)")
+  The README no longer says "blocks or challenges", which read as if step 7.1's Managed Challenge rule were wrong (second milestone review at 97c5a82).
 
 Notes:
 - Gotchas: Chrome in the browser test needs `--unsafely-treat-insecure-origin-as-secure` for the fake http hosts (`crypto.randomUUID`), and `READNEST_DEMO_SCHEME=http` (test only; `https` otherwise, which also makes the cookie `Secure`). The demo cookie is `SameSite=Lax` on purpose (arrival from the README link). Cookie-less floods are slowed by the Managed Challenge and limited by the runtime: 20 new sessions a minute per address, an IPv6 address by its /64 (T-0089, T-0091), with the 2000-session cap; Cloudflare's Free-plan rate limit covers opens only (T-0068 README). Render's health check sends no edge header and gets 403, so the service has no health-check path. "Download original" stays visible in the demo (owner has not said otherwise).

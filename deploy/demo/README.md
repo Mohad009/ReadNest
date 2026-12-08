@@ -121,7 +121,7 @@ the whole header with the secret, so a doubled header is refused, not accepted.
    `cf-connecting-ip` header Cloudflare sets, and an IPv6 address counts by its /64 network; requests without it share one
    count), and keeps at most 2000 sessions, dropping
    the least recently used. On a paid plan you can add a second **rate-limiting** rule, with the same characteristics and action as
-   this one (never a custom rule that blocks or challenges: every first visit has no cookie yet), for requests without the
+   this one (never a custom rule that blocks them: every first visit has no cookie yet), for requests without the
    demo's cookie:
    `(http.host eq "demo.example.com" and not http.cookie contains "__Host-readnest_session=")`. It only slows clients that
    drop the cookie: any client can send a made-up one and pass it. The real control is Readnest's own limit of 20 new sessions
