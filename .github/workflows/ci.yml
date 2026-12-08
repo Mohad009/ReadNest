@@ -303,8 +303,12 @@ jobs:
           expect() { [ "$1" = "$2" ] || { echo "$3: got $1, expected $2"; exit 1; }; echo "ok: $3 ($1)"; }
           expect "$(code -H 'Host: demo.example.test' "$url/")" 403 'no edge header'
           expect "$(code -H 'Host: readnest-demo.onrender.com' -H "x-readnest-edge: $secret" "$url/")" 403 'another host'
-          cookie=$(curl -s -o /dev/null -D - "${app[@]}" "$url/" | tr -d '\r' | sed -n 's/^[Ss]et-[Cc]ookie: \(readnest_session=[^;]*\).*/\1/p')
-          [ -n "$cookie" ] || { echo 'no session on /'; exit 1; }
+          set_cookie=$(curl -s -o /dev/null -D - "${app[@]}" "$url/" | tr -d '\r' | sed -n 's/^[Ss]et-[Cc]ookie: //p')
+          cookie=$(printf %s "$set_cookie" | sed -n 's/^\(__Host-readnest_session=[^;]*\).*/\1/p')
+          [ -n "$cookie" ] || { echo "no __Host- session cookie on /: $set_cookie"; exit 1; }
+          case "$set_cookie" in *'; Secure;'*'Path=/'*) ;; *) echo "the session cookie is not Secure with Path=/: $set_cookie"; exit 1;; esac
+          case "$set_cookie" in *[Dd]omain=*) echo "the session cookie has a Domain: $set_cookie"; exit 1;; esac
+          echo 'ok: the session cookie is __Host-, Secure, Path=/, no Domain'
           page=$(curl -s "${app[@]}" -H "Cookie: $cookie" "$url/")
           echo "$page" | grep -q 'data-demo="1"' || { echo 'the page is not marked as the demo'; exit 1; }
           books=$(curl -s "${app[@]}" -H "Cookie: $cookie" "$url/api/books")

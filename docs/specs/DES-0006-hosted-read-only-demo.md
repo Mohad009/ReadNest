@@ -51,7 +51,9 @@ same in terms of what it opens and refuses; `deploy/demo/README.md` gives the de
 - Visitors change nothing in the library: no reading position, no "opened" mark, no import or edit. The only rows they add are
   sessions, and the only memory they add is read grants.
 - **Sessions** slide: each use moves the end 30 minutes on, written at most once a minute, never past 8 hours after the session
-  began. At most 2000 are kept; making one more drops the least recently used. The cookie has no `Max-Age`. One visitor address
+  began. At most 2000 are kept; making one more drops the least recently used. The cookie is `__Host-readnest_session` (Secure,
+  `Path=/`, no Domain), and only that name is read, so the content host, a subdomain of the same domain, cannot plant a session
+  (owner, 7 December 2026: "add the cookie prefix"; the plain name only on the test-only http path). It has no `Max-Age`. One visitor address
   (Cloudflare's `cf-connecting-ip`; an IPv6 address counts by its /64) may open at most 20 new sessions a minute; past that the page is 429 "Too many new visits"
   with `Retry-After: 60`, and no session is made. Requests without a usable address share one count (fail safe), and the
   runtime warns once on stderr. The counts live in memory for at most 10,000 addresses, oldest forgotten first.

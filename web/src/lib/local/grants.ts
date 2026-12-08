@@ -64,13 +64,15 @@ type ReadGrantsOptions = {
    * used dropped first), and `onUse` told the grant's session at every use so the session slides while its visitor reads.
    */
   demo?: { maxLive: number; maxPerSession: number; onUse: (sessionId: string) => void };
+  /** The session cookie's name (default `readnest_session`; `__Host-readnest_session` in a demo on https, T-0099). */
+  cookieName?: string;
 };
 
 const iso = (ms: number): string => new Date(ms).toISOString();
 
 type BookRow = { format: BookFormat; content_hash: string; direction_override: 'ltr' | 'rtl' | null };
 
-export function createReadGrants({ db, dataRoot, profileId, contentOrigin, now = Date.now, demo }: ReadGrantsOptions): ReadGrants {
+export function createReadGrants({ db, dataRoot, profileId, contentOrigin, now = Date.now, demo, cookieName }: ReadGrantsOptions): ReadGrants {
   const maxLive = demo?.maxLive ?? GRANT_MAX_LIVE;
   // A Map keeps insertion order, and a use re-inserts, so the first key is always the least recently used grant.
   const live = new Map<string, Grant>();
@@ -81,7 +83,7 @@ export function createReadGrants({ db, dataRoot, profileId, contentOrigin, now =
   const markOpened = db.prepare("UPDATE books SET last_opened_at = ?, revision = revision + CASE reading_status WHEN 'to_read' THEN 1 ELSE 0 END, reading_status = CASE reading_status WHEN 'to_read' THEN 'reading' ELSE reading_status END WHERE id = ? AND state = 'ready'");
 
   const sessionOf = (cookieHeader: string | null): string | null => {
-    for (const value of sessionCookieValues(cookieHeader ?? undefined)) {
+    for (const value of sessionCookieValues(cookieHeader ?? undefined, cookieName)) {
       if (!isTokenShape(value)) continue;
       const row = sessionByToken.get(hashToken(value), iso(now())) as { id: string } | undefined;
       if (row) return row.id;

@@ -10,7 +10,7 @@
 // assets, reads no cookie, and refuses everything else with 403 `host_refused`.
 import { SESSION_COOKIE_NAME, type ErrorCode } from '../contracts.ts';
 import { secretsMatch } from './auth.ts';
-import type { DemoSettings } from './demo.ts';
+import { DEMO_SECURE_COOKIE_NAME, type DemoSettings } from './demo.ts';
 
 /** Methods that only read. Anything else must carry the exact Origin (DES-0001 lists POST, PUT, PATCH, DELETE). */
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -137,6 +137,11 @@ function demoLocation(pathname: string, url: string): string {
   return query.length > 1 && !/[\u0000-\u001f\u007f\s]/.test(query) ? pathname + query : pathname;
 }
 
+/** The session cookie's name: `__Host-readnest_session` in a demo on https, else `readnest_session` (T-0099). */
+export function sessionCookieName(demo: Pick<DemoSettings, 'scheme'> | null): string {
+  return demo !== null && demo.scheme === 'https' ? DEMO_SECURE_COOKIE_NAME : SESSION_COOKIE_NAME;
+}
+
 /** The first segment a path names, decoded, with dot and empty segments resolved, in lower case (T-0080). */
 const firstSegment = (pathname: string): string => resolvedSegments(pathname)[0]?.toLowerCase() ?? '';
 
@@ -221,14 +226,14 @@ export function decideGate(request: GateRequest, port: number, demo?: DemoSettin
   return { kind: 'pass' };
 }
 
-/** Every `readnest_session` value in a Cookie header, in order. Malformed pieces are skipped. */
-export function sessionCookieValues(header: string | undefined): string[] {
+/** Every value of the session cookie (`readnest_session`, or the name given) in a Cookie header, in order. Malformed pieces are skipped. */
+export function sessionCookieValues(header: string | undefined, name: string = SESSION_COOKIE_NAME): string[] {
   if (!header) return [];
   const values: string[] = [];
   for (const piece of header.split(';')) {
     const at = piece.indexOf('=');
     if (at < 0) continue;
-    if (piece.slice(0, at).trim() === SESSION_COOKIE_NAME) values.push(piece.slice(at + 1).trim());
+    if (piece.slice(0, at).trim() === name) values.push(piece.slice(at + 1).trim());
   }
   return values;
 }

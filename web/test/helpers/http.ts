@@ -36,8 +36,8 @@ export function send({ port, method = 'GET', path = '/', host = `127.0.0.1:${por
   });
 }
 
-/** The `readnest_session=…` pair of a Set-Cookie header, or null. */
+/** The session cookie's `name=value` pair of a Set-Cookie header (`readnest_session`, or `__Host-readnest_session` in a demo on https), or null. */
 export function sessionPair(reply: Reply): string | null {
-  const header = (reply.headers['set-cookie'] ?? []).find((value) => value.startsWith('readnest_session='));
+  const header = (reply.headers['set-cookie'] ?? []).find((value) => /^(?:__Host-)?readnest_session=/.test(value));
   return header ? (header.split(';')[0] ?? null) : null;
 }

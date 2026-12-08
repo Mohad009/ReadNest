@@ -52,7 +52,7 @@ if (runtime) {
     print(`Readnest demo (read-only) is listening on port ${started.port} for ${started.origin}/`);
     // READNEST_DEMO_SCHEME=http exists for the browser test only (T-0081, N4): a public demo on http sends its cookie in the clear.
     if (started.origin.startsWith('http:')) {
-      console.error('Warning: READNEST_DEMO_SCHEME=http is for tests only. A public demo must use https (leave READNEST_DEMO_SCHEME unset).');
+      console.error('Warning: READNEST_DEMO_SCHEME=http is for tests only. A public demo must use https (leave READNEST_DEMO_SCHEME unset): on http the session cookie is not Secure and cannot use the __Host- prefix.');
     }
   } else {
     print(`Readnest is running at ${started.origin}/`);

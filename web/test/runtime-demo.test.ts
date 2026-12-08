@@ -96,6 +96,48 @@ test('demo runtime: one address opens at most 20 new sessions a minute; another 
   });
 });
 
+test('T-0099: on https the demo cookie is __Host- (Secure, Path=/, no Domain), and only that name is read', async () => {
+  await withDemo(async (runtime) => {
+    const port = runtime.port;
+    const first = await send({ port, host: DEMO.appHost, path: '/', headers: EDGE });
+    const setCookie = String(first.headers['set-cookie']);
+    assert.match(setCookie, /^__Host-readnest_session=[^;]+; /, 'the __Host- name');
+    assert.match(setCookie, /; Secure;/);
+    assert.match(setCookie, /; Path=\/(;|$)/);
+    assert.doesNotMatch(setCookie, /Domain=/i, 'no Domain, as __Host- requires');
+    const token = sessionPair(first)!.split('=')[1]!;
+    const asks = (cookie: string) => send({ port, host: DEMO.appHost, path: '/api/books', cookie, headers: EDGE });
+    assert.equal((await asks(`__Host-readnest_session=${token}`)).status, 200);
+    // A cookie set for the whole domain by a script on the content host would have the plain name: it is not read.
+    assert.equal((await asks(`readnest_session=${token}`)).status, 401, 'the plain name is ignored in the demo');
+    assert.equal(
+      (await send({ port, host: DEMO.appHost, method: 'POST', path: '/api/books/3f2b8c1e-5a6d-4e7f-9a0b-1c2d3e4f5a6b/open', cookie: `readnest_session=${token}`, origin: 'https://demo.example.test', headers: EDGE })).status,
+      401,
+      'nor by the open route',
+    );
+    // A planted plain cookie beside the real one changes nothing: the visitor's own session is the one used.
+    assert.equal((await asks(`readnest_session=${'x'.repeat(43)}; __Host-readnest_session=${token}`)).status, 200);
+  });
+});
+
+test('T-0099: outside the demo the cookie keeps its name and attributes, and a __Host- copy is not read', async () => {
+  const dir = mkdtempSync(path.join(scratch, 'data-'));
+  const runtime = await startRuntime({ env: { PORT: '0', READNEST_DATA_DIR: dir }, createApp: fakeApp });
+  try {
+    const port = runtime.port;
+    const host = `127.0.0.1:${port}`;
+    const launched = await send({ port, host, path: new URL(runtime.launchLink).pathname });
+    const setCookie = String(launched.headers['set-cookie']);
+    assert.match(setCookie, /^readnest_session=[^;]+; HttpOnly; SameSite=Strict; Path=\/; Max-Age=\d+$/, setCookie);
+    const token = sessionPair(launched)!.split('=')[1]!;
+    assert.equal((await send({ port, host, path: '/api/books', cookie: `readnest_session=${token}` })).status, 200);
+    assert.equal((await send({ port, host, path: '/api/books', cookie: `__Host-readnest_session=${token}` })).status, 401);
+  } finally {
+    await runtime.stop();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('T-0068: a repeated edge header is refused, whatever its values (an edge rule that adds instead of sets)', async () => {
   await withDemo(async (runtime) => {
     const port = runtime.port;

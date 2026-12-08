@@ -36,7 +36,8 @@ given; with it off every rule above holds unchanged. What it changes:
 
 - **What it opens.** It listens on every interface on `$PORT`, because the host's router must reach it. There is no launch
   link: a visitor without a session who asks for a page gets a new session and is sent back to that page. The cookie is
-  HttpOnly, `Secure` and `SameSite=Lax` (so the link from the README arrives signed in), with no `Max-Age`. A session lasts
+  `__Host-readnest_session`, HttpOnly, `Secure`, `Path=/` with no Domain, and `SameSite=Lax` (so the link from the README
+  arrives signed in), with no `Max-Age`. A session lasts
   30 minutes from its last use, at most 8 hours, and the runtime keeps at most 2000, dropping the least recently used.
 - **What stays refused.** Every request must name one of the two configured hosts (the app host, or the content host for
   `/r/` only) and carry the edge header. Every method that changes something is refused with 403 `demo_read_only`, except
@@ -61,8 +62,10 @@ given; with it off every rule above holds unchanged. What it changes:
 - **One site, two hosts.** On a PC the app (`127.0.0.1`) and the books (`localhost`) are different sites (DES-0002). In the
   demo they are two subdomains of one domain, so they are the same site: a script inside a book, running on the content host
   (the reader frames allow scripts), could set a `readnest_session` cookie for the whole domain, and the app host would then
-  see the visitor in that session. In a read-only demo with books the owner chose, that changes nothing a visitor can do or
-  see. A demo cookie named with the `__Host-` prefix would close it (milestone review at f3e5852; not done, for the owner).
+  see the visitor in that session. Closed (owner, 7 December 2026: "add the cookie prefix"): the demo's cookie is
+  `__Host-readnest_session`, which a browser accepts only from the host that set it (Secure, `Path=/`, no Domain), and the demo
+  reads only that name, so a planted `readnest_session` is ignored. Over http (`READNEST_DEMO_SCHEME=http`, tests only) a
+  browser refuses `__Host-` cookies, so that path keeps the plain name; the start warns.
 - **Books.** The demo's books are committed to the repository and public; add only books you may publish. They are imported at
   build time by the ordinary import pipeline, with the same isolation as on a PC; no visitor can import.
 

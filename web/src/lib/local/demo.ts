@@ -135,3 +135,12 @@ export function createNewSessionLimiter({
     size: () => windows.size,
   };
 }
+
+/**
+ * The demo's session cookie (owner, 7 December 2026: "add the cookie prefix"). The app and content hosts are subdomains of one
+ * domain, so a script in a book on the content host could set a `readnest_session` cookie for the whole domain. A `__Host-`
+ * cookie must be Secure, have `Path=/` and no Domain, so nothing but the app host itself can set it, and the demo reads only that
+ * name. Over http (READNEST_DEMO_SCHEME=http, the browser test only) a browser refuses a `__Host-` cookie, so that test-only path
+ * keeps the plain name; the start says so.
+ */
+export const DEMO_SECURE_COOKIE_NAME = '__Host-readnest_session';

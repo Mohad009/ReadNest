@@ -12,7 +12,7 @@ import { createContentServer, enforceContentHeaders, isBuildAsset, setContentHea
 import { assertUsableDataFolder } from './data-folder.ts';
 import { openDatabase, type DatabaseSync } from './database.ts';
 import { DEMO_CLIENT_ADDRESS_HEADER, DEMO_EDGE_HEADER, DEMO_PAGE_HEADER, DemoConfigError, createNewSessionLimiter, demoClientAddress, readDemoSettings, type DemoSettings, type NewSessionLimiter } from './demo.ts';
-import { decideGate, sessionCookieValues } from './gate.ts';
+import { decideGate, sessionCookieName, sessionCookieValues } from './gate.ts';
 import { createReadGrants } from './grants.ts';
 import { createImportService, type ImportOptions } from './imports.ts';
 import { createJobRunner, createWorkerSlot, reconcile, type RunnerOptions } from './jobs.ts';
@@ -145,8 +145,9 @@ export function parsePort(value: string | undefined): number {
  * They carry no Max-Age: the session slides on the server (T-0076), so a fixed cookie lifetime would cut a reader off mid-book.
  */
 function sessionCookie(token: string, demo: DemoSettings | null = null): string {
+  // On https the demo cookie is `__Host-` (Secure, Path=/, no Domain): only the app host can set it (T-0099).
   return demo
-    ? `${SESSION_COOKIE_NAME}=${token}; HttpOnly;${demo.scheme === 'https' ? ' Secure;' : ''} SameSite=Lax; Path=/`
+    ? `${sessionCookieName(demo)}=${token}; HttpOnly;${demo.scheme === 'https' ? ' Secure;' : ''} SameSite=Lax; Path=/`
     : `${SESSION_COOKIE_NAME}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL_SECONDS}`;
 }
 
@@ -181,7 +182,7 @@ function gateInput(parts: Parts, req: IncomingMessage, upgrade: boolean) {
     upgrade,
     edgeHeader: parts.demo ? firstHeader(req.headers[DEMO_EDGE_HEADER]) : undefined,
     hasSession: () =>
-      sessionCookieValues(req.headers.cookie).some((value) =>
+      sessionCookieValues(req.headers.cookie, sessionCookieName(parts.demo)).some((value) =>
         parts.demo ? parts.auth.useDemoSession(value, DEMO_SESSION_TTL_SECONDS * 1000) : parts.auth.isSessionValid(value),
       ),
   };
@@ -433,6 +434,7 @@ export async function startRuntime(options: RuntimeOptions): Promise<Runtime> {
       profileId: auth.profileId,
       contentOrigin: () => (demo ? `${demo.scheme}://${demo.contentHost}` : `http://localhost:${parts.port}`),
       now,
+      cookieName: sessionCookieName(demo),
       demo: demo
         ? { maxLive: DEMO_GRANT_MAX_LIVE, maxPerSession: DEMO_GRANT_MAX_PER_SESSION, onUse: (sessionId) => auth.slideDemoSession(sessionId, DEMO_SESSION_TTL_SECONDS * 1000) }
         : undefined,
