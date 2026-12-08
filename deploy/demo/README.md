@@ -11,10 +11,11 @@ mode opens and refuses is in [SECURITY.md](../../docs/SECURITY.md), "Demo mode".
 | `books/` | The books the demo shows. Empty: three sample books from the test corpus are used. |
 | `render.yaml` | The same Render settings as below, as a Blueprint (optional). |
 
-> **Built only on demand.** The project's own checks run where there is no Docker, so they never build this image. CI builds it,
-> starts it and checks it from outside only when asked: `gh workflow run ci.yml --ref <branch> -f demo_image=true` (the
-> `demo-image` job). Until that job has passed, Render's first build is the first real build of the image; if it fails, its log
-> names the step.
+> **Built on CI, on demand.** The project's own checks run where there is no Docker, so CI builds this image, starts it and
+> checks it from outside when asked: `gh workflow run ci.yml --repo Mohad009/ReadNest --ref <branch> -f demo_image=true` (the
+> `demo-image` job; see the result with `gh run list --repo Mohad009/ReadNest --workflow ci.yml --branch <branch>`). It passed
+> on 7 December 2026 (run 47917003824, at commit 7853586). Run it again after changing the `Dockerfile`, `seed.ts` or the
+> runtime's demo code, before deploying.
 
 The steps below use two example host names. Use your own throughout:
 
