@@ -212,8 +212,8 @@ test('T-0078: a demo page refused for want of a session says to reload, not to r
     assert.equal(Number(page.headers['content-length']), Buffer.byteLength(DEMO_SESSION_EXPIRED_PAGE));
     assert.match(DEMO_SESSION_EXPIRED_PAGE, /reload the page/);
     assert.doesNotMatch(DEMO_SESSION_EXPIRED_PAGE, /npm run open|terminal/);
-    const get = await send({ port: runtime.port, host: DEMO.appHost, path: '/library', headers: { ...EDGE, cookie: 'readnest_session=' + 'A'.repeat(43) } });
-    assert.equal(get.status, 303, 'a GET with a dead cookie gets a new session instead');
+    const get = await send({ port: runtime.port, host: DEMO.appHost, path: '/library', headers: { ...EDGE, cookie: '__Host-readnest_session=' + 'A'.repeat(43) } });
+    assert.equal(get.status, 303, 'a GET with a dead cookie (the demo name) gets a new session instead');
   });
 });
 

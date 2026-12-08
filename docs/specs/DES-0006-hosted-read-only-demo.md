@@ -97,8 +97,9 @@ same in terms of what it opens and refuses; `deploy/demo/README.md` gives the de
 
 ## Risks, delegated assumptions and unresolved decisions
 
-- The image has not been built in the project's checks (no Docker on the build machine, CI needs a push); Render's first build
-  is the first. Required before: accept (AC-007-6).
+- The project's own checks cannot build the image (no Docker on the build machine); the CI `demo-image` job builds and checks
+  it on demand (passed on 7 December 2026, run 47917003824 at 7853586). Run it again after changing the image or the demo code,
+  before a deploy (AC-007-6).
 - Bot Fight Mode covers the whole domain and might challenge the content host's requests inside the reader frame; the README
   says to turn it off if books stop loading. Required before: accept (AC-007-6).
 - Delegated values the owner can change: 30-minute sliding sessions, 8-hour cap, 2000 sessions, 20 new sessions per address a

@@ -306,7 +306,8 @@ jobs:
           set_cookie=$(curl -s -o /dev/null -D - "${app[@]}" "$url/" | tr -d '\r' | sed -n 's/^[Ss]et-[Cc]ookie: //p')
           cookie=$(printf %s "$set_cookie" | sed -n 's/^\(__Host-readnest_session=[^;]*\).*/\1/p')
           [ -n "$cookie" ] || { echo "no __Host- session cookie on /: $set_cookie"; exit 1; }
-          case "$set_cookie" in *'; Secure;'*'Path=/'*) ;; *) echo "the session cookie is not Secure with Path=/: $set_cookie"; exit 1;; esac
+          case "$set_cookie" in *'; Secure;'*) ;; *) echo "the session cookie is not Secure: $set_cookie"; exit 1;; esac
+          case "$set_cookie" in *'; Path=/;'*|*'; Path=/') ;; *) echo "the session cookie's Path is not exactly /: $set_cookie"; exit 1;; esac
           case "$set_cookie" in *[Dd]omain=*) echo "the session cookie has a Domain: $set_cookie"; exit 1;; esac
           echo 'ok: the session cookie is __Host-, Secure, Path=/, no Domain'
           page=$(curl -s "${app[@]}" -H "Cookie: $cookie" "$url/")
