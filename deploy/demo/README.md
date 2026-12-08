@@ -14,8 +14,8 @@ mode opens and refuses is in [SECURITY.md](../../docs/SECURITY.md), "Demo mode".
 > **Built on CI, on demand.** The project's own checks run where there is no Docker, so CI builds this image, starts it and
 > checks it from outside when asked: `gh workflow run ci.yml --repo Mohad009/ReadNest --ref <branch> -f demo_image=true` (the
 > `demo-image` job; see the result with `gh run list --repo Mohad009/ReadNest --workflow ci.yml --branch <branch>`). It passed
-> on 7 December 2026 (run 47917003824, at commit 7853586). Run it again after changing the `Dockerfile`, `seed.ts` or the
-> runtime's demo code, before deploying.
+> on 8 December 2026 (run 47997073951, at commit 94aa5ef), the demo code of this version. Run it again after changing the
+> `Dockerfile`, `seed.ts` or the runtime's demo code, before deploying.
 
 The steps below use two example host names. Use your own throughout:
 
@@ -120,8 +120,10 @@ the whole header with the secret, so a doubled header is refused, not accepted.
    requests without the cookie. So Readnest itself lets one address open at most 20 new sessions a minute (the address is the
    `cf-connecting-ip` header Cloudflare sets, and an IPv6 address counts by its /64 network; requests without it share one
    count), and keeps at most 2000 sessions, dropping
-   the least recently used. On a paid plan you can widen this rule to requests without the cookie as well:
-   `(http.host eq "demo.example.com" and not http.cookie contains "readnest_session=")`.
+   the least recently used. On a paid plan you can add a rule for requests without the demo's cookie as well:
+   `(http.host eq "demo.example.com" and not http.cookie contains "__Host-readnest_session=")`. It only slows clients that
+   drop the cookie: any client can send a made-up one and pass it. The real control is Readnest's own limit of 20 new sessions
+   a minute per address.
 
 ## 8. Check it
 

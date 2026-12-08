@@ -6,9 +6,19 @@ Switched from agent-workflow v2.19.11 to wf-lite on 4 December 2026, part-way th
 
 ## Active Milestone
 
-### Handoff (7 December 2026, Opus session, branch m-0007-demo; replaces the Sonnet handoff)
-- Done: T-0065 to T-0101 committed and pushed (`public/m-0007-demo` at 94aa5ef, 8 Dec 2026, under the owner's "2 (yes)"). Gate at 94aa5ef: check --full pass at 7dbac12 (only PLAN.md since; 1347/11/223, 0 failures); milestone review (fourth) pass; walk pass, including an https demo behind a TLS stand-in where Chrome stored `__Host-readnest_session` (HttpOnly, Secure, Lax, Path=/, no Domain). CI demo-image run 47997073951 (owner's "Yes", one dispatch) success at 94aa5ef: no edge header 403, another host 403, the `__Host-` cookie with Secure, Path=/ and no Domain, 3 books, a write 403, the reader frame on the content host 200. Accepted by the owner: "I accept M-0007".
-- Follow-ups for the owner (not done; `deploy/` is not a trivial path, so each would re-run the gate): the deploy README's note still names run 47917003824 at 7853586 (the newer run 47997073951 at 94aa5ef passed); its optional paid-plan rule `not http.cookie contains "readnest_session="` is skipped by any client that sends that cookie (match `__Host-readnest_session=` and say it only slows clients that drop the cookie; Readnest's 20-a-minute limit is the real control). AC-007-6 (deploy, "Try the demo" link in README.md) is the owner's step after this milestone.
+### M-0008 — Correct the demo's deploy notes
+Status: from the owner's follow-ups to M-0007, 8 December 2026 ("Fix a and b", relayed by HQ). Branch m-0007-demo; the PR into main is opened by HQ after this.
+Outcome: The deploy README cites the image build that checked the final demo code, and its optional paid-plan Cloudflare rule says what it does and does not stop.
+Measure: The README names CI run 47997073951 at 94aa5ef; the optional rule matches `__Host-readnest_session=` and says the real control is Readnest's per-address limit.
+
+Acceptance:
+- AC-008-1 (inspection): `deploy/demo/README.md` cites run 47997073951 at 94aa5ef (not the older run), and the optional paid-plan rule is `(http.host eq "demo.example.com" and not http.cookie contains "__Host-readnest_session=")`, with a sentence that it only slows clients that drop the cookie, the real control being the per-address new-session limit. No code, Dockerfile or seed change, so no CI dispatch.
+
+Tasks:
+- [x] T-0102 — The deploy README cites run 47997073951 and the paid-plan rule matches the `__Host-` cookie (owner, 8 December 2026: "Fix a and b")
+  The note cites run 47997073951 at 94aa5ef (the older run is gone); the optional paid-plan rule matches `__Host-readnest_session=` and says it only slows clients that drop the cookie, the per-address limit of 20 new sessions a minute being the real control. README only: no CI dispatch.
+
+Notes:
 - Gotchas: Chrome in the browser test needs `--unsafely-treat-insecure-origin-as-secure` for the fake http hosts (`crypto.randomUUID`), and `READNEST_DEMO_SCHEME=http` (test only; `https` otherwise, which also makes the cookie `Secure`). The demo cookie is `SameSite=Lax` on purpose (arrival from the README link). Cookie-less floods are slowed by the Managed Challenge and limited by the runtime: 20 new sessions a minute per address, an IPv6 address by its /64 (T-0089, T-0091), with the 2000-session cap; Cloudflare's Free-plan rate limit covers opens only (T-0068 README). Render's health check sends no edge header and gets 403, so the service has no health-check path. "Download original" stays visible in the demo (owner has not said otherwise).
 - Tooling: run `check` detached with output in a file (the fast check takes about 2 minutes); the browser tests need `npm --prefix web run build` first.
 
